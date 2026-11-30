@@ -114,7 +114,9 @@ export function renderElementsSVG(
     }
 
     if (el.iconDetails) {
-      const { xPos, yPos, labels, milsymbolSvg } = el.iconDetails;
+      const { xPos, yPos, labels } = el.iconDetails;
+
+      const renderMappingIdx = el.mappingIdx === -1 ? 0 : el.mappingIdx;
 
       //const rectBgColor = el.status !== 'idle' ? '#ff0000' : '#92B4EC';
 
@@ -127,14 +129,8 @@ export function renderElementsSVG(
 
       elementLines.push(
         `      <g transform="translate(${xPos} ${yPos})" data-status="${el.status}" data-anchor-point="${anchorPt.x} ${anchorPt.y}" data-render-point="${renderPt?.x} ${renderPt?.y}" data-ptapp6d-type="${el.ptApp6dType}" data-object-id="${el.pt.objectId}">`,
+        `        <use xlink:href="#icon-mapping-${renderMappingIdx}" />`,
       );
-
-      if (milsymbolSvg) {
-        // Strip the outer <svg> wrapper and inline the contents as-is
-        const innerMatch = milsymbolSvg.match(/<svg[^>]*>([\s\S]*?)<\/svg>/i);
-        const innerSvg = innerMatch ? innerMatch[1] : milsymbolSvg;
-        elementLines.push(`          ${innerSvg.trim()}`);
-      }
 
       if (el.iconDetails.damageOverlay) {
         const isDestroyed = el.iconDetails.damageOverlay === "destroyed";

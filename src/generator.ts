@@ -65,12 +65,21 @@ export async function generateSVGFromCSV(
   layerColors: Record<string, string> = {},
   lineOverrides: LineOverrides = { lines: {}, areas: {} },
 ): Promise<GenerateResult> {
-  // 1. Load icon defs (bundled at build time — sync, no fetch)
-  const { generatedIconsDefs, customIconCount } =
-    buildIconsDefs();
-
-  // 2. Parse CSV
+  // 1. Parse CSV
   const csvData = parseCSV(csvContent);
+
+  // 2. Load icon defs from unique SIDCs in CSV
+  const uniqueSidcs = Array.from(
+    new Set(
+      csvData.map((r) => r["app6d sidc"]?.trim() || "").filter(Boolean),
+    ),
+  );
+  const {
+    generatedIconsDefs,
+    iconRenderedSizes,
+    sidcToMappingIdx,
+    customIconCount,
+  } = buildIconsDefs(uniqueSidcs);
 
   // 3. Build map context
   const map = createMapContext(formatConfig, mgrsTL);
@@ -88,6 +97,8 @@ export async function generateSVGFromCSV(
 
   const preparedObjects = buildMapObjects(
     csvData,
+    iconRenderedSizes,
+    sidcToMappingIdx,
     map.project,
     map.inWindow,
     layerColors,

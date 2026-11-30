@@ -1,3 +1,4 @@
+import ms from "milsymbol-delta/delta";
 import { ICON_RAW_SVGS } from "./icon-assets";
 
 export const STANDARD_ICON_SIZE_MM = 7.932;
@@ -166,84 +167,142 @@ for (const key of Object.keys(ICON_RAW_SVGS)) {
 const ICON_VIEWBOX_PADDING = 0;
 
 /**
- * Synchronous — reads SVG content from the bundled ICON_RAW_SVGS registry.
- * Works on file:// protocol (no fetch needed).
+ * Parses an SVG string, computes its scale to match targetHeightMm,
+ * and returns the <g id="icon-mapping-${idx}"> symbol block, any hoisted <defs>,
+ * and the rendered size in mm.
  */
-export function buildIconsDefs(): {
-  generatedIconsDefs: string;
-  iconRenderedSizes: { width: number; height: number }[];
-  customIconCount: number;
+function buildIconSymbolDef(
+  iconContent: string,
+  label: string,
+  targetHeightMm: number,
+  idx: number,
+): {
+  defsContent: string;
+  symbolContent: string;
+  renderedSize: { width: number; height: number };
 } {
-  const iconRenderedSizes: { width: number; height: number }[] = [];
-  let iconsDefsContent = "";
-  let iconsSymbolsContent = "";
-  let customIconCount = 0;
+  const viewBoxMatch = iconContent.match(/viewBox="([^"]+)"/);
+  const viewBoxStr = viewBoxMatch ? viewBoxMatch[1] : "0 0 100 100";
+  const parts = viewBoxStr
+    .trim()
+    .split(/[\s,]+/)
+    .map(Number);
+  const minX = parts[0] || 0;
+  const minY = parts[1] || 0;
+  const svgWidth = parts[2] || 100;
+  const svgHeight = parts[3] || 100;
 
-  Object.entries(mappingSVGs).forEach(
-    ([prefix, { height: targetHeightMm }], idx) => {
-      const iconContent = ICON_RAW_SVGS[prefix];
+  const innerSvgMatch = iconContent.match(/<svg[^>]*>([\s\S]*?)<\/svg>/i);
+  const innerSvg = innerSvgMatch ? innerSvgMatch[1] : "";
 
-      if (!iconContent) {
-        console.warn(`Warning: Icon not found for prefix '${prefix}'`);
-        iconRenderedSizes.push({
-          width: targetHeightMm,
-          height: targetHeightMm,
-        });
-        return;
-      }
+  let defsContent = "";
+  const defsMatch = innerSvg.match(/<defs>([\s\S]*?)<\/defs>/i);
+  if (defsMatch) {
+    defsContent = `\n    <!-- Hoisted defs for ${label} -->\n    ${defsMatch[1]}`;
+  }
+  const geometry = innerSvg.replace(/<defs>[\s\S]*?<\/defs>/i, "");
 
-      customIconCount++;
+  const contentH = svgHeight - 2 * ICON_VIEWBOX_PADDING;
+  const contentW = svgWidth - 2 * ICON_VIEWBOX_PADDING;
+  const scale = targetHeightMm / (contentH > 0 ? contentH : svgHeight);
+  const scaledW = svgWidth * scale;
+  const scaledH = svgHeight * scale;
+  const scaledContentW = contentW * scale;
+  const scaledContentH = contentH * scale;
 
-      const viewBoxMatch = iconContent.match(/viewBox="([^"]+)"/);
-      const viewBoxStr = viewBoxMatch ? viewBoxMatch[1] : "0 0 100 100";
-      const parts = viewBoxStr
-        .trim()
-        .split(/[\s,]+/)
-        .map(Number);
-      const minX = parts[0] || 0;
-      const minY = parts[1] || 0;
-      const svgWidth = parts[2] || 100;
-      const svgHeight = parts[3] || 100;
+  const symbolId = `icon-mapping-${idx}`;
 
-      const innerSvgMatch = iconContent.match(/<svg[^>]*>([\s\S]*?)<\/svg>/i);
-      const innerSvg = innerSvgMatch ? innerSvgMatch[1] : "";
-
-      const defsMatch = innerSvg.match(/<defs>([\s\S]*?)<\/defs>/i);
-      if (defsMatch) {
-        iconsDefsContent += `\n    <!-- Hoisted defs for ${prefix} -->\n    ${defsMatch[1]}`;
-      }
-      const geometry = innerSvg.replace(/<defs>[\s\S]*?<\/defs>/i, "");
-
-      const contentH = svgHeight - 2 * ICON_VIEWBOX_PADDING;
-      const contentW = svgWidth - 2 * ICON_VIEWBOX_PADDING;
-      const scale = targetHeightMm / (contentH > 0 ? contentH : svgHeight);
-      const scaledW = svgWidth * scale;
-      const scaledH = svgHeight * scale;
-      const scaledContentW = contentW * scale;
-      const scaledContentH = contentH * scale;
-
-      iconRenderedSizes.push({
-        width: scaledContentW,
-        height: scaledContentH,
-      });
-
-      const symbolId = `icon-mapping-${idx}`;
-
-      iconsSymbolsContent += `
+  const symbolContent = `
     <g id="${symbolId}">
-      <!-- ${prefix}: content=${scaledContentW.toFixed(4)}x${scaledContentH.toFixed(4)}mm (target=${targetHeightMm}mm), total with padding=${scaledW.toFixed(4)}x${scaledH.toFixed(4)}mm -->
+      <!-- ${label}: content=${scaledContentW.toFixed(4)}x${scaledContentH.toFixed(4)}mm (target=${targetHeightMm}mm), total with padding=${scaledW.toFixed(4)}x${scaledH.toFixed(4)}mm -->
       <g transform="scale(${scale}) translate(${-minX}, ${-minY})">
         ${geometry}
       </g>
     </g>`;
+
+  return {
+    defsContent,
+    symbolContent,
+    renderedSize: {
+      width: scaledContentW,
+      height: scaledContentH,
     },
-  );
+  };
+}
+
+/**
+ * Synchronous — builds <defs> symbol definitions for index 0 ("Error" fallback)
+ * and for each unique SIDC using milsymbol-delta.
+ */
+export function buildIconsDefs(sidcs: string[] = []): {
+  generatedIconsDefs: string;
+  iconRenderedSizes: { width: number; height: number }[];
+  sidcToMappingIdx: Map<string, number>;
+  customIconCount: number;
+} {
+  const iconRenderedSizes: { width: number; height: number }[] = [];
+  const sidcToMappingIdx = new Map<string, number>();
+  let iconsDefsContent = "";
+  let iconsSymbolsContent = "";
+  let customIconCount = 0;
+
+  // Index 0: Error fallback icon
+  const errorSvg = ICON_RAW_SVGS.Error;
+  if (errorSvg) {
+    const { defsContent, symbolContent, renderedSize } = buildIconSymbolDef(
+      errorSvg,
+      "Error",
+      STANDARD_ICON_SIZE_MM,
+      0,
+    );
+    iconsDefsContent += defsContent;
+    iconsSymbolsContent += symbolContent;
+    iconRenderedSizes.push(renderedSize);
+    customIconCount++;
+  } else {
+    iconRenderedSizes.push({
+      width: STANDARD_ICON_SIZE_MM,
+      height: STANDARD_ICON_SIZE_MM,
+    });
+  }
+
+  // Index 1..N: One <g id="icon-mapping-..."> per unique valid SIDC
+  for (const rawSidc of sidcs) {
+    const sidc = rawSidc.trim();
+    if (!sidc || sidcToMappingIdx.has(sidc)) continue;
+
+    try {
+      const sym = new ms.Symbol(sidc, { size: 40, infoFields: false });
+      if (!sym.isValid()) {
+        console.warn(`Warning: Invalid SIDC '${sidc}'`);
+        continue;
+      }
+
+      const idx = iconRenderedSizes.length;
+      const iconContent = sym.asSVG();
+      const { defsContent, symbolContent, renderedSize } = buildIconSymbolDef(
+        iconContent,
+        sidc,
+        STANDARD_ICON_SIZE_MM,
+        idx,
+      );
+
+      iconsDefsContent += defsContent;
+      iconsSymbolsContent += symbolContent;
+      iconRenderedSizes.push(renderedSize);
+      sidcToMappingIdx.set(sidc, idx);
+      customIconCount++;
+    } catch (e) {
+      console.warn(`Warning: Failed to generate milsymbol for SIDC '${sidc}':`, e);
+    }
+  }
 
   const generatedIconsDefs = `  <defs>\n${iconsDefsContent}\n${iconsSymbolsContent}\n  </defs>`;
 
   return {
     generatedIconsDefs,
     iconRenderedSizes,
+    sidcToMappingIdx,
     customIconCount,
   };
 }

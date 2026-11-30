@@ -6,7 +6,6 @@ const CONFIG_BG_COLORS = {
 import type { CsvRow } from "./csv";
 import type { Point, XY } from "./geo";
 import { mappingSVGs } from "./icons";
-import ms from "milsymbol-delta/delta";
 import { type LabelLayout, labelBuilder } from "./label-builder";
 import {
   type AreaType,
@@ -44,8 +43,6 @@ export interface MapObjectLayout {
     yPos: number;
     labels: LabelLayout[];
     damageOverlay?: "destroyed" | "damaged";
-    /** Inline milsymbol SVG string generated from SIDC */
-    milsymbolSvg?: string;
   };
   circleDetails?: {
     cleanText: string;
@@ -138,6 +135,8 @@ export function filterMapObjectsInsideWindow(
 
 export function buildMapObjects(
   csvData: CsvRow[],
+  iconRenderedSizes: { width: number; height: number }[],
+  sidcToMappingIdx: Map<string, number>,
   project: (mgrs: string) => XY | null,
   inWindow: (p: XY) => boolean,
   layerColors: Record<string, string> = {},
@@ -180,35 +179,15 @@ export function buildMapObjects(
     let leftLabelBgColor = customBgColor || CONFIG_BG_COLORS.CLASSIC_BLUE;
     let rightLabelBgColor = customBgColor || CONFIG_BG_COLORS.CLASSIC_BLUE;
 
-    // --- SIDC-based milsymbol icon generation ---
+    // --- SIDC-based icon mapping lookup ---
     const sidc = pt.sidc?.trim() || "";
-    let milsymbolSvg: string | undefined;
-    let iconSize = { width: 8.0, height: 8.0 };
+    const mappingIdx = sidc ? (sidcToMappingIdx.get(sidc) ?? -1) : -1;
+    const hasSpecificIcon = mappingIdx !== -1;
 
-    if (sidc) {
-      try {
-        const sym = new ms.Symbol(sidc, {
-          size: 10,
-          infoFields: false,
-          frame: true,
-          fill: true,
-        });
-        if (sym.isValid()) {
-          milsymbolSvg = sym.asSVG();
-          const symSize = sym.getSize();
-          console.log("symSize.width,-->", symSize.width)
-          iconSize = {
-            width: symSize.width,
-            height: symSize.height,
-          };
-        }
-      } catch (e) {
-        console.warn(`milsymbol failed for SIDC "${sidc}":`, e);
-      }
-    }
-
-    const mappingIdx = -1;
-    const hasSpecificIcon = milsymbolSvg !== undefined;
+    const iconSize = iconRenderedSizes[mappingIdx === -1 ? 0 : mappingIdx] ?? {
+      width: 8.0,
+      height: 8.0,
+    };
 
     const xPos = Number((anchorPoint.x - iconSize.width / 2).toFixed(3));
     const yPos = Number((anchorPoint.y - iconSize.height / 2).toFixed(3));
@@ -430,7 +409,6 @@ export function buildMapObjects(
         yPos,
         labels,
         damageOverlay,
-        milsymbolSvg,
       },
     };
   });
