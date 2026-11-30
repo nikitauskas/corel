@@ -66,7 +66,7 @@ export async function generateSVGFromCSV(
   lineOverrides: LineOverrides = { lines: {}, areas: {} },
 ): Promise<GenerateResult> {
   // 1. Load icon defs (bundled at build time — sync, no fetch)
-  const { generatedIconsDefs, iconRenderedSizes, customIconCount } =
+  const { generatedIconsDefs, customIconCount } =
     buildIconsDefs();
 
   // 2. Parse CSV
@@ -88,7 +88,6 @@ export async function generateSVGFromCSV(
 
   const preparedObjects = buildMapObjects(
     csvData,
-    iconRenderedSizes,
     map.project,
     map.inWindow,
     layerColors,
