@@ -5,6 +5,9 @@ import { DEFAULT_LAYER_COLORS, MapSidebar } from "./components/MapSidebar";
 import { SvgPreview } from "./components/SvgPreview";
 //import { SvgPreview } from "./components/SvgPreview";
 import { SvgMapOverlay } from "./components/SvgPreview2";
+
+import ms from "milsymbol-delta/delta";
+
 import {
   type GenerateResult,
   generateSVGFromCSV,
@@ -216,6 +219,15 @@ export default function App() {
   const [svgOpacity, setSvgOpacity] = useState(100);
   const [bgOpacity, setBgOpacity] = useState(0);
   const [bgColor, setBgColor] = useState("#ffffff");
+
+
+  const symbol = new ms.Symbol("10031500001102030000", { size: "40" });
+  console.log("ms--->", symbol.asSVG());
+  const el = document.getElementById("xxx");
+  if (el) {
+    el.innerHTML = symbol.asSVG();
+  }
+
 
   /** Refreshed whenever any user-facing setting changes — drives the download filename. */
   const [downloadTimestamp, setDownloadTimestamp] = useState<string | null>(null);
