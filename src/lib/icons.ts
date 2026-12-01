@@ -206,7 +206,7 @@ function buildIconSymbolDef(
 
   const contentH = svgHeight - 2 * ICON_VIEWBOX_PADDING;
   const contentW = svgWidth - 2 * ICON_VIEWBOX_PADDING;
-  const scale = 0.2;//targetHeightMm / (contentH > 0 ? contentH : svgHeight);
+  const scale = 0.21;//targetHeightMm / (contentH > 0 ? contentH : svgHeight);
   const scaledW = svgWidth * scale;
   const scaledH = svgHeight * scale;
   const scaledContentW = contentW * scale;
