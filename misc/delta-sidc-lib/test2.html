@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- Live Server - VS Code Extension-->
+
+<head>
+  <meta charset="UTF-8">
+  <title>Milsymbol SIDC Tester</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #202630;
+      color: #eee;
+      padding: 25px;
+    }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    input {
+      flex: 1;
+      padding: 12px;
+      font: 15px monospace;
+      background: #151b23;
+      color: white;
+      border: 1px solid #526071;
+      border-radius: 5px;
+    }
+
+    button {
+      padding: 10px 20px;
+      cursor: pointer;
+      background: #36577c;
+      color: white;
+      border: 0;
+      border-radius: 5px;
+    }
+
+    button:hover {
+      background: #4775a5;
+    }
+
+    #output {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 15px;
+    }
+
+    .symbol-card {
+      background: white;
+      color: #222;
+      border-radius: 6px;
+      padding: 15px;
+      min-width: 130px;
+      text-align: center;
+    }
+
+    .symbol-card svg {
+      max-width: 100%;
+    }
+
+    .sidc {
+      font: 12px monospace;
+      margin-top: 10px;
+      overflow-wrap: anywhere;
+    }
+
+    #error {
+      color: #ff7777;
+      margin-top: 15px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h2>Milsymbol SIDC Tester</h2>
+
+  <div class="controls">
+    <input id="sidc" value="SFGPUCI----K---" placeholder="Enter SIDC...">
+
+    <button id="render">Render SVG</button>
+  </div>
+
+  <div id="output"></div>
+  <div id="error"></div>
+
+  <script type="module">
+    console.log("XXXXXXXXXXXXX");
+
+
+    import { renderMilSymToSvg, renderMilSymPreviewToSvg } from "./scid-delta-symbols-min.js";
+
+
+
+
+    // Expose library for console debugging
+    //window.ms = ms;
+
+    const input = document.getElementById("sidc");
+    const output = document.getElementById("output");
+    const error = document.getElementById("error");
+
+
+    console.log(renderMilSymToSvg.toString());
+
+    function renderSymbol() {
+      output.innerHTML = "";
+      error.textContent = "";
+
+      const sidc = input.value.trim();
+
+      if (!sidc) return;
+
+      try {
+
+
+        const options = {
+          //width: 40,
+          //height: 40,
+          padding: 10,
+          sidc,
+          coordinates: [
+            [10, 10],
+          ],
+        };
+
+        const padding = 10;
+
+        console.log('Arguments:', {
+          width: options.width,
+          height: options.height,
+          padding,
+          widthCheck: padding * 2 < options.width,
+          heightCheck: padding * 2 < options.height,
+          paddingType: typeof padding,
+        });
+
+        const svg = renderMilSymPreviewToSvg(options, padding);
+
+        console.log("Generated SVG:", svg);
+
+        const card = document.createElement("div");
+        card.className = "symbol-card";
+
+        card.innerHTML = svg;
+
+        const label = document.createElement("div");
+        label.className = "sidc";
+        label.textContent = sidc;
+
+        card.appendChild(label);
+        output.appendChild(card);
+
+
+      } catch (e) {
+        console.error(e);
+        error.textContent = e.stack || e.message;
+      }
+    }
+
+    document.getElementById("render")
+      .addEventListener("click", renderSymbol);
+
+    input.addEventListener("keydown", e => {
+      if (e.key === "Enter") renderSymbol();
+    });
+
+    renderSymbol();
+  </script>
+
+</body>
+
+</html>
