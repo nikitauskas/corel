@@ -282,6 +282,8 @@ export function buildMapObjects(
       damageOverlay = "damaged";
     }
 
+    topLabelText = "";
+
     //const margin = 0.5;
     const xIconLeft = anchorPoint.x - iconSize.width / 2;
     const xIconRight = anchorPoint.x + iconSize.width / 2 - 0.1;
