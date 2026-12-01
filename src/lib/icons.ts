@@ -1,4 +1,6 @@
-import ms from "milsymbol-delta/delta";
+//import ms from "milsymbol-delta/delta";
+import { /*renderMilSymToSvg,*/ renderMilSymPreviewToSvg } from "./scid-delta-symbols-min.js";
+
 import { ICON_RAW_SVGS } from "./icon-assets";
 
 export const STANDARD_ICON_SIZE_MM = 7.932;
@@ -204,7 +206,7 @@ function buildIconSymbolDef(
 
   const contentH = svgHeight - 2 * ICON_VIEWBOX_PADDING;
   const contentW = svgWidth - 2 * ICON_VIEWBOX_PADDING;
-  const scale = 0.05;//targetHeightMm / (contentH > 0 ? contentH : svgHeight);
+  const scale = 0.2;//targetHeightMm / (contentH > 0 ? contentH : svgHeight);
   const scaledW = svgWidth * scale;
   const scaledH = svgHeight * scale;
   const scaledContentW = contentW * scale;
@@ -272,14 +274,25 @@ export function buildIconsDefs(sidcs: string[] = []): {
     if (!sidc || sidcToMappingIdx.has(sidc)) continue;
 
     try {
-      const sym = new ms.Symbol(sidc, { size: 40, infoFields: false });
-      if (!sym.isValid()) {
-        console.warn(`Warning: Invalid SIDC '${sidc}'`);
-        continue;
-      }
+      const options = {
+        //width: 40,
+        //height: 40,
+        padding: 10,
+        sidc,
+        coordinates: [
+          [10, 10],
+        ],
+      };
+
+      const padding = 10;
+      const iconContent = renderMilSymPreviewToSvg(options, padding); //new ms.Symbol(sidc, { size: 40, infoFields: false });
+      // if (!iconContent.isValid()) {
+      //   console.warn(`Warning: Invalid SIDC '${sidc}'`);
+      //   continue;
+      // }
 
       const idx = iconRenderedSizes.length;
-      const iconContent = sym.asSVG();
+      //const iconContent = renderMilSymPreviewToSvg(options, padding);
       const { defsContent, symbolContent, renderedSize } = buildIconSymbolDef(
         iconContent,
         sidc,
