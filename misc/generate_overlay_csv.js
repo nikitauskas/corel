@@ -40,7 +40,7 @@ const IDENTITY_DIGITS = {
   SUSPECT: { digit: '5', label: 'Підозрілий' },
   HOSTILE: { digit: '6', label: 'Ворожий' },
 };
-const STANDARD_IDENTITY = 'PENDING';
+const STANDARD_IDENTITY = 'HOSTILE';
 
 const INPUT = process.argv[2] || 'delta_all_objects.csv';
 const OUTPUT = process.argv[3] || 'generated_objects.csv';
