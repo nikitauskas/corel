@@ -89,11 +89,7 @@ export async function parseCSV<T = CsvRow>(
     const values = parseCSVLine(lines[i]);
     const obj: Record<string, string> = {};
     headers.forEach((header, index) => {
-      let value = values[index] ?? "";
-      if (header === 'app6d sidc' && value !== "") {
-        value = replaceSymbol(value, 6, '0')
-      }
-      obj[header] = value;
+      obj[header] = values[index] ?? "";
     });
     result.push(obj as unknown as T);
 
