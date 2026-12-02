@@ -54,12 +54,12 @@ export interface MapObjectLayout {
 }
 
 export const objectsToExclude = [
-  "Підземне укриття",
-  "Вибух",
-  "Автомобіль (вантажний або легковий)",
-  "Мотоцикл",
-  "Споруда",
-  "Схованка",
+  // "Підземне укриття",
+  // "Вибух",
+  // "Автомобіль (вантажний або легковий)",
+  // "Мотоцикл",
+  // "Споруда",
+  // "Схованка",
 ];
 
 export function filterMapObjectsInsideWindow(
@@ -265,13 +265,13 @@ export async function buildMapObjects(
       leftDescText = "";
     }
 
-    if (isEnemy) {
-      bottomLabelText = "";
-      bottomDescText = "";
-      leftLabelText = "";
-      leftDescText = "";
-      console.log("!!!!!!");
-    }
+    // if (isEnemy) {
+    //   bottomLabelText = "";
+    //   bottomDescText = "";
+    //   leftLabelText = "";
+    //   leftDescText = "";
+    //   console.log("!!!!!!");
+    // }
 
     let damageOverlay: "destroyed" | "damaged" | undefined;
     if (status === CombatEffectiveness.NotCapable) {
