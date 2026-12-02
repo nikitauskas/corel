@@ -3,6 +3,7 @@ const CONFIG_BG_COLORS = {
   NOT_CAPABLE: "#e31e24",
 };
 
+import { createTimeSlicedYielder } from "./async-yield";
 import type { CsvRow } from "./csv";
 import type { Point, XY } from "./geo";
 import { mappingSVGs } from "./icons";
@@ -133,7 +134,7 @@ export function filterMapObjectsInsideWindow(
   return points;
 }
 
-export function buildMapObjects(
+export async function buildMapObjects(
   csvData: CsvRow[],
   iconRenderedSizes: { width: number; height: number }[],
   sidcToMappingIdx: Map<string, number>,
@@ -141,7 +142,10 @@ export function buildMapObjects(
   inWindow: (p: XY) => boolean,
   layerColors: Record<string, string> = {},
   projectWgs?: (lat: number, lng: number) => XY | null,
-) {
+  onProgress?: (fraction: number, detail?: string) => void,
+  signal?: AbortSignal,
+): Promise<MapObjectLayout[]> {
+  const maybeYield = createTimeSlicedYielder(16, signal);
   const points = filterMapObjectsInsideWindow(
     csvData,
     project,
@@ -150,13 +154,16 @@ export function buildMapObjects(
   );
 
   // 1. Calculate bounding polygon / rectangles for each element
-  const preparedElements: MapObjectLayout[] = points.map((pt, idx) => {
+  const preparedElements: MapObjectLayout[] = [];
+  const totalPoints = Math.max(1, points.length);
+  for (let idx = 0; idx < points.length; idx++) {
+    const pt = points[idx];
     const anchorPoint = pt.anchor; // was geoToSvg(pt)
     const ptApp6dType = pt.app6dType ?? "";
     const isExcluded = objectsToExclude.includes(ptApp6dType);
 
     if (isExcluded) {
-      return {
+      preparedElements.push({
         pt,
         idx,
         anchorPoint,
@@ -168,7 +175,8 @@ export function buildMapObjects(
         isExcluded: true,
         hasSpecificIcon: false,
         overlayName: pt.overlayName ?? "Default Overlay",
-      };
+      });
+      continue;
     }
 
     const isEnemy = pt.identificationStatus === IdentificationStatus.Hostile;
@@ -195,7 +203,6 @@ export function buildMapObjects(
     let leftLabelText = "";
     let leftDescText = "";
     let rightLabelText = "";
-    let rightDescText = "";
     let bottomLabelText = "";
     let bottomDescText = "";
     let topLabelText = "";
@@ -239,7 +246,6 @@ export function buildMapObjects(
       bottomLabelText = pt.name ?? "";
       bottomDescText = leftDescText;
       //rightLabelText = '';
-      rightDescText = "";
       leftLabelText = "";
       leftDescText = "";
     }
@@ -247,7 +253,6 @@ export function buildMapObjects(
     if (ptApp6dType === "Стик (між частинами та підрозділами)") {
       bottomLabelText = pt.name ?? "";
       rightLabelText = "";
-      rightDescText = "";
       leftLabelText = "";
       leftDescText = "";
     }
@@ -256,7 +261,6 @@ export function buildMapObjects(
       bottomLabelText = pt.name ?? "";
       bottomDescText = `Error - ${pt.app6dType}`;
       rightLabelText = "";
-      rightDescText = "";
       leftLabelText = "";
       leftDescText = "";
     }
@@ -264,7 +268,6 @@ export function buildMapObjects(
     if (isEnemy) {
       bottomLabelText = "";
       bottomDescText = "";
-      rightDescText = "";
       leftLabelText = "";
       leftDescText = "";
       console.log("!!!!!!");
@@ -389,11 +392,9 @@ export function buildMapObjects(
     };
     labels.forEach(addLabelRect);
 
-    console.log(rightDescText);
-
     const bbox = computeBoundingBox(parts);
 
-    return {
+    preparedElements.push({
       pt,
       idx,
       anchorPoint,
@@ -412,9 +413,14 @@ export function buildMapObjects(
         labels,
         damageOverlay,
       },
-    };
-  });
+    });
 
+    if ((idx & 31) === 0 && (await maybeYield())) {
+      onProgress?.(((idx + 1) / totalPoints) * 0.6, `Laying out ${idx + 1} / ${points.length} objects`);
+    }
+  }
+
+  const totalPairsBase = Math.max(1, preparedElements.length);
   for (let i = 0; i < preparedElements.length; i++) {
     const elA = preparedElements[i];
     for (let j = i + 1; j < preparedElements.length; j++) {
@@ -451,7 +457,15 @@ export function buildMapObjects(
         }
       }
     }
+
+    if ((i & 15) === 0 && (await maybeYield())) {
+      onProgress?.(
+        0.6 + ((i + 1) / totalPairsBase) * 0.4,
+        `Checking overlaps ${i + 1} / ${preparedElements.length}`,
+      );
+    }
   }
 
+  onProgress?.(1, `${preparedElements.length} objects`);
   return preparedElements;
 }

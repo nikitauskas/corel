@@ -1,3 +1,4 @@
+import { createTimeSlicedYielder } from "./async-yield";
 import type { CsvRow } from "./csv";
 import type { XY } from "./geo";
 import { escapeXmlAttr } from "./utils";
@@ -55,16 +56,21 @@ interface LineSegment {
   points: XY[]; // already projected to SVG mm
 }
 
-export function buildLUnitsSpearationLinesSVGs(
+export async function buildLUnitsSpearationLinesSVGs(
   csvData: CsvRow[],
   project: (mgrs: string) => XY | null,
   inWindow: (p: XY) => boolean,
   overrides: LineOverrides = { lines: {}, areas: {} },
   projectWgs?: (lat: number, lng: number) => XY | null,
-): string[] {
+  onProgress?: (fraction: number, detail?: string) => void,
+  signal?: AbortSignal,
+): Promise<string[]> {
+  const maybeYield = createTimeSlicedYielder(16, signal);
   const segments: LineSegment[] = [];
+  const totalRows = Math.max(1, csvData.length);
 
-  for (const row of csvData) {
+  for (let rowIdx = 0; rowIdx < csvData.length; rowIdx++) {
+    const row = csvData[rowIdx];
     const rawType = row["app6d type"]?.trim() ?? "";
     const isLine = rawType in typesOfLines;
     const isArea = rawType in typesOfAreas;
@@ -123,9 +129,14 @@ export function buildLUnitsSpearationLinesSVGs(
       }
     }
     flush(current);
+
+    if ((rowIdx & 63) === 0 && (await maybeYield())) {
+      onProgress?.(((rowIdx + 1) / totalRows) * 0.7, `${rowIdx + 1} / ${csvData.length} rows`);
+    }
   }
 
   const layers = new Map<string, string[]>();
+  const totalSegs = Math.max(1, segments.length);
 
   for (const [i, seg] of segments.entries()) {
     const { type, isArea, overlayName, name, points } = seg;
@@ -160,7 +171,13 @@ export function buildLUnitsSpearationLinesSVGs(
     const bucket = layers.get(overlayName);
     if (bucket) bucket.push(svg);
     else layers.set(overlayName, [svg]);
+
+    if ((i & 31) === 0 && (await maybeYield())) {
+      onProgress?.(0.7 + ((i + 1) / totalSegs) * 0.3, `${i + 1} / ${segments.length} lines`);
+    }
   }
+
+  onProgress?.(1, `${segments.length} lines/areas`);
 
   const result: string[] = [];
   for (const [layerName, paths] of layers) {

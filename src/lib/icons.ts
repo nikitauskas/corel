@@ -1,6 +1,7 @@
 //import ms from "milsymbol-delta/delta";
 import { /*renderMilSymToSvg,*/ renderMilSymPreviewToSvg } from "./scid-delta-symbols-min.js";
 
+import { createTimeSlicedYielder } from "./async-yield";
 import { ICON_RAW_SVGS } from "./icon-assets";
 
 export const STANDARD_ICON_SIZE_MM = 7.932;
@@ -233,15 +234,21 @@ function buildIconSymbolDef(
 }
 
 /**
- * Synchronous — builds <defs> symbol definitions for index 0 ("Error" fallback)
- * and for each unique SIDC using milsymbol-delta.
+ * Builds <defs> symbol definitions for index 0 ("Error" fallback)
+ * and for each unique SIDC using milsymbol-delta, yielding periodically
+ * so the UI stays responsive.
  */
-export function buildIconsDefs(sidcs: string[] = []): {
+export async function buildIconsDefs(
+  sidcs: string[] = [],
+  onProgress?: (fraction: number, detail?: string) => void,
+  signal?: AbortSignal,
+): Promise<{
   generatedIconsDefs: string;
   iconRenderedSizes: { width: number; height: number }[];
   sidcToMappingIdx: Map<string, number>;
   customIconCount: number;
-} {
+}> {
+  const maybeYield = createTimeSlicedYielder(16, signal);
   const iconRenderedSizes: { width: number; height: number }[] = [];
   const sidcToMappingIdx = new Map<string, number>();
   let iconsDefsContent = "";
@@ -269,7 +276,9 @@ export function buildIconsDefs(sidcs: string[] = []): {
   }
 
   // Index 1..N: One <g id="icon-mapping-..."> per unique valid SIDC
-  for (const rawSidc of sidcs) {
+  const total = Math.max(1, sidcs.length);
+  for (let i = 0; i < sidcs.length; i++) {
+    const rawSidc = sidcs[i];
     const sidc = rawSidc.trim();
     if (!sidc || sidcToMappingIdx.has(sidc)) continue;
 
@@ -285,14 +294,9 @@ export function buildIconsDefs(sidcs: string[] = []): {
       };
 
       const padding = 10;
-      const iconContent = renderMilSymPreviewToSvg(options, padding); //new ms.Symbol(sidc, { size: 40, infoFields: false });
-      // if (!iconContent.isValid()) {
-      //   console.warn(`Warning: Invalid SIDC '${sidc}'`);
-      //   continue;
-      // }
+      const iconContent = renderMilSymPreviewToSvg(options, padding);
 
       const idx = iconRenderedSizes.length;
-      //const iconContent = renderMilSymPreviewToSvg(options, padding);
       const { defsContent, symbolContent, renderedSize } = buildIconSymbolDef(
         iconContent,
         sidc,
@@ -308,8 +312,13 @@ export function buildIconsDefs(sidcs: string[] = []): {
     } catch (e) {
       console.warn(`Warning: Failed to generate milsymbol for SIDC '${sidc}':`, e);
     }
+
+    if (await maybeYield()) {
+      onProgress?.((i + 1) / total, `${i + 1} / ${sidcs.length} icons`);
+    }
   }
 
+  onProgress?.(1, `${sidcs.length} icons`);
   const generatedIconsDefs = `  <defs>\n${iconsDefsContent}\n${iconsSymbolsContent}\n  </defs>`;
 
   return {

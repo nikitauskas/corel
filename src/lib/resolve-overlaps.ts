@@ -1,3 +1,4 @@
+import { createTimeSlicedYielder } from "./async-yield";
 import type { MapObjectLayout } from "./map-objects";
 
 /** Search grid step size in mm */
@@ -94,9 +95,12 @@ class UnionFind {
 /**
  * Main resolution function.
  */
-export function resolveOverlappingRenderPoints(
+export async function resolveOverlappingRenderPoints(
   elements: MapObjectLayout[],
-): void {
+  onProgress?: (fraction: number, detail?: string) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const maybeYield = createTimeSlicedYielder(16, signal);
   const displacedElements = elements.filter((el) => el.status === "displaced");
   if (displacedElements.length === 0) return;
 
@@ -184,7 +188,9 @@ export function resolveOverlappingRenderPoints(
     .map((el) => bboxAt(el, el.anchorPoint.x, el.anchorPoint.y));
 
   // 5. Place elements using the constrained scoring search
-  for (const item of processedQueue) {
+  const totalQueue = Math.max(1, processedQueue.length);
+  for (let qi = 0; qi < processedQueue.length; qi++) {
+    const item = processedQueue[qi];
     const { el, vector } = item;
     const { x: ax, y: ay } = el.anchorPoint;
     let placed = false;
@@ -240,10 +246,25 @@ export function resolveOverlappingRenderPoints(
         placed = true;
         break;
       }
+
+      if ((ring & 7) === 0 && (await maybeYield())) {
+        onProgress?.(
+          qi / totalQueue,
+          `Resolving overlaps ${qi + 1} / ${processedQueue.length}`,
+        );
+      }
     }
 
     if (!placed) {
       el.renderPoint = undefined;
     }
+
+    if (await maybeYield()) {
+      onProgress?.(
+        (qi + 1) / totalQueue,
+        `Resolving overlaps ${qi + 1} / ${processedQueue.length}`,
+      );
+    }
   }
+  onProgress?.(1, `Resolved ${processedQueue.length} overlaps`);
 }

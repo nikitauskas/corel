@@ -1,3 +1,8 @@
+import {
+  type GenerationProgress,
+  type OnProgressCallback,
+  yieldToMain,
+} from "./lib/async-yield";
 import { parseCSV } from "./lib/csv";
 import { createMapContext, type MapFormatConfig } from "./lib/geo";
 import { buildIconsDefs } from "./lib/icons";
@@ -58,17 +63,49 @@ export interface GenerateResult {
   };
 }
 
+export type { GenerationProgress, OnProgressCallback };
+
 export async function generateSVGFromCSV(
   csvContent: string,
   mgrsTL = STARTING_MGRS_TL,
   formatConfig: MapFormatConfig = MAP_FORMATS[2],
   layerColors: Record<string, string> = {},
   lineOverrides: LineOverrides = { lines: {}, areas: {} },
+  onProgress?: OnProgressCallback,
+  signal?: AbortSignal,
 ): Promise<GenerateResult> {
-  // 1. Parse CSV
-  const csvData = parseCSV(csvContent);
+  const TOTAL_STEPS = 5;
+  const report = (
+    step: number,
+    label: string,
+    startPct: number,
+    endPct: number,
+    fraction: number,
+    detail?: string,
+  ) => {
+    const clamped = Math.max(0, Math.min(1, fraction));
+    const percent = Math.round(startPct + (endPct - startPct) * clamped);
+    onProgress?.({
+      step,
+      totalSteps: TOTAL_STEPS,
+      label,
+      detail,
+      percent,
+    });
+  };
 
-  // 2. Load icon defs from unique SIDCs in CSV
+  // 1/5. Parse CSV
+  report(1, "Parsing CSV", 0, 15, 0);
+  await yieldToMain(signal);
+  const csvData = await parseCSV(
+    csvContent,
+    (f, detail) => report(1, "Parsing CSV", 0, 15, f, detail),
+    signal,
+  );
+
+  // 2/5. Load icon defs from unique SIDCs in CSV
+  report(2, "Generating symbol icons", 15, 45, 0);
+  await yieldToMain(signal);
   const uniqueSidcs = Array.from(
     new Set(
       csvData.map((r) => r["app6d sidc"]?.trim() || "").filter(Boolean),
@@ -79,23 +116,30 @@ export async function generateSVGFromCSV(
     iconRenderedSizes,
     sidcToMappingIdx,
     customIconCount,
-  } = buildIconsDefs(uniqueSidcs);
+  } = await buildIconsDefs(
+    uniqueSidcs,
+    (f, detail) => report(2, "Generating symbol icons", 15, 45, f, detail),
+    signal,
+  );
 
-  // 3. Build map context
+  // 3/5. Build map context & Lines
+  report(3, "Building lines & areas", 45, 60, 0);
+  await yieldToMain(signal);
   const map = createMapContext(formatConfig, mgrsTL);
-
-  // 4. Lines
-  const unitsSpearationLinesSVGs = buildLUnitsSpearationLinesSVGs(
+  const unitsSpearationLinesSVGs = await buildLUnitsSpearationLinesSVGs(
     csvData,
     map.project,
     map.inWindow,
     lineOverrides,
     map.projectWgs,
+    (f, detail) => report(3, "Building lines & areas", 45, 60, f, detail),
+    signal,
   );
 
-  // 5. Map objects
-
-  const preparedObjects = buildMapObjects(
+  // 4/5. Map objects & overlap resolution
+  report(4, "Placing map objects", 60, 88, 0);
+  await yieldToMain(signal);
+  const preparedObjects = await buildMapObjects(
     csvData,
     iconRenderedSizes,
     sidcToMappingIdx,
@@ -103,23 +147,37 @@ export async function generateSVGFromCSV(
     map.inWindow,
     layerColors,
     map.projectWgs,
+    (f, detail) => report(4, "Placing map objects", 60, 88, f * 0.65, detail),
+    signal,
   );
 
-  resolveOverlappingRenderPoints(preparedObjects);
+  await resolveOverlappingRenderPoints(
+    preparedObjects,
+    (f, detail) =>
+      report(4, "Placing map objects", 60, 88, 0.65 + f * 0.35, detail),
+    signal,
+  );
 
-  const mapObjectsSVGs = renderElementsSVG(preparedObjects);
+  // 5/5. Render elements & Final SVG
+  report(5, "Rendering final SVG", 88, 100, 0);
+  await yieldToMain(signal);
+  const mapObjectsSVGs = await renderElementsSVG(
+    preparedObjects,
+    (f, detail) => report(5, "Rendering final SVG", 88, 100, f * 0.85, detail),
+    signal,
+  );
 
   const overlappingCount = preparedObjects.filter(
     (el) => el.status !== "idle",
   ).length;
 
-  // 6. Final SVG
   const svgContent = buildFinalSvg(
     map,
     generatedIconsDefs,
     unitsSpearationLinesSVGs,
     mapObjectsSVGs,
   );
+  report(5, "Rendering final SVG", 88, 100, 1, "Complete");
 
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, "0");

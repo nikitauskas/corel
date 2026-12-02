@@ -1,3 +1,5 @@
+import { createTimeSlicedYielder } from "./async-yield";
+
 export interface CsvRow {
   "app6d type"?: string;
   "overlay name"?: string;
@@ -42,7 +44,16 @@ export interface CsvRow {
   // 'Тривалість готовності'?: string;
 }
 
-export function parseCSV<T = CsvRow>(csvContent: string): T[] {
+function replaceSymbol(str: string, oldSymbolPosition: number, newSymbol: string) {
+  return str.substring(0, oldSymbolPosition) + newSymbol + str.substring(oldSymbolPosition + 1);
+}
+
+export async function parseCSV<T = CsvRow>(
+  csvContent: string,
+  onProgress?: (fraction: number, detail?: string) => void,
+  signal?: AbortSignal,
+): Promise<T[]> {
+  const maybeYield = createTimeSlicedYielder(16, signal);
   const lines: string[] = [];
   let inQuotes = false;
   let currentLine = "";
@@ -60,6 +71,10 @@ export function parseCSV<T = CsvRow>(csvContent: string): T[] {
     } else {
       currentLine += char;
     }
+
+    if ((i & 4095) === 0 && (await maybeYield())) {
+      onProgress?.((i / csvContent.length) * 0.3, "Splitting CSV lines…");
+    }
   }
   if (currentLine) lines.push(currentLine);
 
@@ -67,19 +82,27 @@ export function parseCSV<T = CsvRow>(csvContent: string): T[] {
   if (lines.length === 0) return result;
 
   const headers = parseCSVLine(lines[0]).map((h) => h.trim());
+  const totalRows = Math.max(1, lines.length - 1);
   for (let i = 1; i < lines.length; i++) {
     const lineStr = lines[i].trim();
     if (!lineStr) continue;
     const values = parseCSVLine(lines[i]);
     const obj: Record<string, string> = {};
     headers.forEach((header, index) => {
-      obj[header] = values[index] ?? "";
+      let value = values[index] ?? "";
+      if (header === 'app6d sidc' && value !== "") {
+        value = replaceSymbol(value, 6, '0')
+      }
+      obj[header] = value;
     });
     result.push(obj as unknown as T);
+
+    if ((i & 63) === 0 && (await maybeYield())) {
+      onProgress?.(0.3 + (i / totalRows) * 0.7, `${i} / ${totalRows} rows`);
+    }
   }
 
-  console.log(result[0]);
-
+  onProgress?.(1, `${result.length} rows`);
   return result;
 }
 

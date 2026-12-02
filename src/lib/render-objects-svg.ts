@@ -1,3 +1,4 @@
+import { createTimeSlicedYielder } from "./async-yield";
 import { LAYOUT_CONFIG } from "./label-builder";
 import type { MapObjectLayout } from "./map-objects";
 import { escapeXmlAttr } from "./utils";
@@ -36,17 +37,22 @@ function renderConnector(
   stroke-width="0.4" />`;
 }
 
-export function renderElementsSVG(
+export async function renderElementsSVG(
   preparedElements: MapObjectLayout[],
-): string[] {
+  onProgress?: (fraction: number, detail?: string) => void,
+  signal?: AbortSignal,
+): Promise<string[]> {
+  const maybeYield = createTimeSlicedYielder(16, signal);
   const layers = new Map<
     string,
     { elements: string[]; connectors: string[] }
   >();
+  const total = Math.max(1, preparedElements.length);
 
-  preparedElements.forEach((el, idx) => {
+  for (let idx = 0; idx < preparedElements.length; idx++) {
+    const el = preparedElements[idx];
     if (el.isExcluded) {
-      return;
+      continue;
     }
 
     const layerName = el.overlayName || "Default Overlay";
@@ -159,7 +165,13 @@ export function renderElementsSVG(
 
     elementLines.push("    </g>");
     layer.elements.push(elementLines.join("\n"));
-  });
+
+    if ((idx & 31) === 0 && (await maybeYield())) {
+      onProgress?.((idx + 1) / total, `Rendering ${idx + 1} / ${preparedElements.length} objects`);
+    }
+  }
+
+  onProgress?.(1, `Rendered ${preparedElements.length} objects`);
 
   const connectorLines: string[] = ['  <g id="Connectors">'];
   const objectLines: string[] = ['  <g id="Map Objects">'];

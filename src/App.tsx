@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useDropzone } from "react-dropzone";
 import { MapSettingsForm } from "./components/MapSettingsForm";
 import { DEFAULT_LAYER_COLORS, MapSidebar } from "./components/MapSidebar";
+import { ProgressModal } from "./components/ProgressModal";
 import { SvgPreview } from "./components/SvgPreview";
 //import { SvgPreview } from "./components/SvgPreview";
 import { SvgMapOverlay } from "./components/SvgPreview2";
 
 import {
   type GenerateResult,
+  type GenerationProgress,
   generateSVGFromCSV,
   STARTING_MGRS_TL,
 } from "./generator";
@@ -22,7 +24,7 @@ import {
 
 type State =
   | { status: "idle" }
-  | { status: "loading"; result?: GenerateResult }
+  | { status: "loading"; result?: GenerateResult; progress?: GenerationProgress }
   | { status: "done"; result: GenerateResult }
   | { status: "error"; message: string };
 
@@ -266,6 +268,8 @@ export default function App() {
     }
   };
 
+  const abortControllerRef = useRef<AbortController | null>(null);
+
   const generateMap = useCallback(
     async (
       csv: string,
@@ -276,6 +280,10 @@ export default function App() {
       colorsVal: Record<string, string>,
       lineOverridesVal: LineOverrides,
     ) => {
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
       setState((prev) => ({
         status: "loading",
         result:
@@ -284,6 +292,12 @@ export default function App() {
             : prev.status === "loading"
               ? prev.result
               : undefined,
+        progress: {
+          step: 1,
+          totalSteps: 5,
+          label: "Parsing CSV",
+          percent: 0,
+        },
       }));
       try {
         const parsedW = Number(widthVal);
@@ -304,9 +318,21 @@ export default function App() {
           formatConfig,
           colorsVal,
           lineOverridesVal,
+          (progress) => {
+            if (controller.signal.aborted) return;
+            setState((prev) =>
+              prev.status === "loading" ? { ...prev, progress } : prev,
+            );
+          },
+          controller.signal,
         );
-        setState({ status: "done", result });
+        if (!controller.signal.aborted) {
+          setState({ status: "done", result });
+        }
       } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
         setState({ status: "error", message: String(err) });
       }
     },
@@ -789,12 +815,7 @@ export default function App() {
 
         {/* Loading Overlay */}
         {state.status === "loading" && (
-          <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/40 backdrop-blur-sm pointer-events-none">
-            <div className="bg-gray-900 p-6 rounded-2xl shadow-2xl flex flex-col items-center gap-4 border border-gray-800">
-              <div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
-              <p className="text-gray-300 font-medium text-sm">Updating Map…</p>
-            </div>
-          </div>
+          <ProgressModal title="Updating Map" progress={state.progress} />
         )}
       </div>
     );
@@ -866,10 +887,7 @@ export default function App() {
 
       {/* Loading */}
       {state.status === "loading" && (
-        <div className="flex flex-col items-center gap-4 py-24">
-          <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
-          <p className="text-gray-400">Generating SVG…</p>
-        </div>
+        <ProgressModal title="Generating SVG" progress={state.progress} />
       )}
     </div>
   );
