@@ -13,10 +13,10 @@ import crypto from 'crypto';
 
 // ===================== HARDCODED PARAMS =====================
 const TOP_LEFT_MGRS = '37UBP9860742294';
-const STEP = 600;            // meters
-const SCENE_WIDTH = 30000;   // meters
+const STEP = 1000;            // meters
+const SCENE_WIDTH = 37000;   // meters
 const OVERLAY_NAME = 'НІКІТА';
-const HIGHER_FORMATION = '78 одшб';          // "Вище формування" for all entries
+const HIGHER_FORMATION = '78 одшб';      //'78 одшб';      // "Вище формування" for all entries
 const PRESENCE_STATUS = 'Повністю боєздатний'; // "status of presence" for all entries
 
 // APP-6D SIDC, 7th digit = status. Pick one key (or put the raw digit, e.g. '2').
