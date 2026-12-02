@@ -53,7 +53,7 @@ export interface MapObjectLayout {
   overlayName: string;
 }
 
-export const objectsToExclude = [
+export const objectsToExclude: string[] = [
   // "Підземне укриття",
   // "Вибух",
   // "Автомобіль (вантажний або легковий)",
@@ -144,6 +144,7 @@ export async function buildMapObjects(
   projectWgs?: (lat: number, lng: number) => XY | null,
   onProgress?: (fraction: number, detail?: string) => void,
   signal?: AbortSignal,
+  barsDamageRepresentation = true,
 ): Promise<MapObjectLayout[]> {
   const maybeYield = createTimeSlicedYielder(16, signal);
   const points = filterMapObjectsInsideWindow(
@@ -179,7 +180,7 @@ export async function buildMapObjects(
       continue;
     }
 
-    const isEnemy = pt.identificationStatus === IdentificationStatus.Hostile;
+    // const isEnemy = pt.identificationStatus === IdentificationStatus.Hostile;
     const isHQ = pt.isHQ;
     const status = pt.combatEffectiveness;
     const overlayName = pt.overlayName ?? "Default Overlay";
@@ -274,15 +275,17 @@ export async function buildMapObjects(
     // }
 
     let damageOverlay: "destroyed" | "damaged" | undefined;
-    if (status === CombatEffectiveness.NotCapable) {
-      console.log(" combatEffectiveness.NotCapable");
-      topLabelText = "";
-      leftLabelBgColor = CONFIG_BG_COLORS.NOT_CAPABLE;
-      rightLabelBgColor = CONFIG_BG_COLORS.NOT_CAPABLE;
-      leftDescText = "Знищено 06.09.2026";
-      damageOverlay = "destroyed";
-    } else if (status === CombatEffectiveness.PartiallyCapable) {
-      damageOverlay = "damaged";
+    if (!barsDamageRepresentation) {
+      if (status === CombatEffectiveness.NotCapable) {
+        console.log(" combatEffectiveness.NotCapable");
+        topLabelText = "";
+        leftLabelBgColor = CONFIG_BG_COLORS.NOT_CAPABLE;
+        rightLabelBgColor = CONFIG_BG_COLORS.NOT_CAPABLE;
+        leftDescText = "Знищено 06.09.2026";
+        damageOverlay = "destroyed";
+      } else if (status === CombatEffectiveness.PartiallyCapable) {
+        damageOverlay = "damaged";
+      }
     }
 
     topLabelText = "";

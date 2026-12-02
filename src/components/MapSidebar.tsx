@@ -119,9 +119,8 @@ function CollapsibleSection({
 
       {/* Animated fold: grid row goes 1fr <-> 0fr */}
       <div
-        className={`grid transition-[grid-template-rows,visibility] duration-200 ease-out ${
-          open ? "grid-rows-[1fr] visible" : "grid-rows-[0fr] invisible"
-        }`}
+        className={`grid transition-[grid-template-rows,visibility] duration-200 ease-out ${open ? "grid-rows-[1fr] visible" : "grid-rows-[0fr] invisible"
+          }`}
       >
         <div className="overflow-hidden min-h-0">{children}</div>
       </div>
@@ -177,6 +176,9 @@ interface MapSidebarProps {
   /** Background rect fill color (CSS hex) */
   bgColor: string;
   onBgColorChange: (val: string) => void;
+  /** Whether to show APP-6D SIDC bars for damage instead of slash/X overlay */
+  barsDamageRepresentation: boolean;
+  onBarsDamageRepresentationChange: (checked: boolean) => void;
 }
 
 function OpacityControl({
@@ -262,6 +264,8 @@ export function MapSidebar({
   onBgOpacityChange,
   bgColor,
   onBgColorChange,
+  barsDamageRepresentation,
+  onBarsDamageRepresentationChange,
 }: MapSidebarProps) {
   const isReady = status === "done" || (status === "loading" && result);
   const [popupId, setPopupId] = useState<number>(0);
@@ -345,29 +349,26 @@ export function MapSidebar({
                       setBasemapId(id);
                     }
                   }}
-                  className={`w-full flex items-center gap-3 p-2 rounded-lg border transition-all text-left cursor-pointer ${
-                    isSelected
+                  className={`w-full flex items-center gap-3 p-2 rounded-lg border transition-all text-left cursor-pointer ${isSelected
                       ? "bg-blue-600/15 border-blue-500 ring-1 ring-blue-500"
                       : "bg-gray-800/50 border-gray-700/50 hover:border-gray-500 hover:bg-gray-800"
-                  }`}
+                    }`}
                 >
                   <img
                     src={
                       id === 1 ? map1base64 : id === 2 ? map2base64 : map3base64
                     }
                     alt={bm.name}
-                    className={`w-14 h-14 object-cover rounded shrink-0 border ${
-                      isSelected ? "border-blue-400/60" : "border-gray-700"
-                    }`}
+                    className={`w-14 h-14 object-cover rounded shrink-0 border ${isSelected ? "border-blue-400/60" : "border-gray-700"
+                      }`}
                   />
 
                   <div className="flex flex-col justify-center min-w-0">
                     <div
-                      className={`text-xs font-mono font-medium truncate ${
-                        isSelected
+                      className={`text-xs font-mono font-medium truncate ${isSelected
                           ? "text-white font-semibold"
                           : "text-gray-200"
-                      }`}
+                        }`}
                       title={bm.name}
                     >
                       {bm.name}
@@ -475,9 +476,8 @@ export function MapSidebar({
 
                   {isSelected && (
                     <div
-                      className={`shrink-0 mr-1 flex items-center justify-center ${
-                        bm.name === "Satellite" ? "ml-auto" : ""
-                      }`}
+                      className={`shrink-0 mr-1 flex items-center justify-center ${bm.name === "Satellite" ? "ml-auto" : ""
+                        }`}
                     >
                       <span className="w-2 h-2 rounded-full bg-blue-500" />
                     </div>
@@ -486,6 +486,27 @@ export function MapSidebar({
               );
             })}
           </div>
+        </CollapsibleSection>
+
+
+        <CollapsibleSection
+          title="Map Elements"
+          storageKey="map_elements"
+          summary={
+            barsDamageRepresentation ? "Bars Damage: On" : "Bars Damage: Off"
+          }
+        >
+          <label className="flex items-center justify-between bg-gray-800/50 border border-gray-700/50 rounded-lg px-3 py-2 cursor-pointer select-none hover:border-gray-600 transition-colors">
+            <span className="text-xs text-gray-200 font-medium">
+              Bars Damage Representation
+            </span>
+            <input
+              type="checkbox"
+              checked={barsDamageRepresentation}
+              onChange={(e) => onBarsDamageRepresentationChange(e.target.checked)}
+              className="w-4 h-4 accent-blue-500 cursor-pointer"
+            />
+          </label>
         </CollapsibleSection>
 
         {/* SVG Position Shift Controller */}

@@ -39,6 +39,7 @@ const STORAGE_KEYS = {
   SHIFT_Y: "delta2corel_ShiftY",
   SHIFT_ENABLED: "delta2corel_ShiftEnabled",
   ROTATION: "delta2corel_Rotation",
+  BARS_DAMAGE_REPRESENTATION: "delta2corel_BarsDamageRepresentation",
 } as const;
 
 // Constants and Dropdown moved to MapSidebar.tsx and CustomColorDropdown.tsx
@@ -193,6 +194,21 @@ function getInitialRotation(): number {
 
 // CustomColorDropdown moved to src/components/CustomColorDropdown.tsx
 
+function getInitialBarsDamageRepresentation(): boolean {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEYS.BARS_DAMAGE_REPRESENTATION);
+    if (saved !== null) {
+      return saved !== "0" && saved !== "false";
+    }
+  } catch (e) {
+    console.error(
+      "Failed to read delta2corel_BarsDamageRepresentation from localStorage",
+      e,
+    );
+  }
+  return true;
+}
+
 export default function App() {
   const [state, setState] = useState<State>({ status: "idle" });
   const [mgrsTL, setMgrsTL] = useState<string>(getInitialMgrs);
@@ -213,6 +229,8 @@ export default function App() {
   const [lineOverrides, setLineOverrides] = useState<LineOverrides>(
     getInitialLineOverrides,
   );
+  const [barsDamageRepresentation, setBarsDamageRepresentation] =
+    useState<boolean>(getInitialBarsDamageRepresentation);
   const [palette, setPalette] = useState<PaletteColor[]>(loadPalette);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [basemapId, setBasemapId] = useState(1);
@@ -279,6 +297,7 @@ export default function App() {
       heightVal: string,
       colorsVal: Record<string, string>,
       lineOverridesVal: LineOverrides,
+      barsDamageVal = true,
     ) => {
       abortControllerRef.current?.abort();
       const controller = new AbortController();
@@ -325,6 +344,7 @@ export default function App() {
             );
           },
           controller.signal,
+          barsDamageVal,
         );
         if (!controller.signal.aborted) {
           setState({ status: "done", result });
@@ -353,12 +373,22 @@ export default function App() {
           height,
           layerColors,
           lineOverrides,
+          barsDamageRepresentation,
         );
       } catch (err) {
         setState({ status: "error", message: String(err) });
       }
     },
-    [generateMap, mgrsTL, scale, width, height, layerColors, lineOverrides],
+    [
+      generateMap,
+      mgrsTL,
+      scale,
+      width,
+      height,
+      layerColors,
+      lineOverrides,
+      barsDamageRepresentation,
+    ],
   );
 
   const onDrop = useCallback(
@@ -391,6 +421,7 @@ export default function App() {
         height,
         layerColors,
         lineOverrides,
+        barsDamageRepresentation,
       );
     }
   };
@@ -412,6 +443,7 @@ export default function App() {
         height,
         layerColors,
         lineOverrides,
+        barsDamageRepresentation,
       );
     }
   };
@@ -433,6 +465,7 @@ export default function App() {
         newHeight,
         layerColors,
         lineOverrides,
+        barsDamageRepresentation,
       );
     }
   };
@@ -454,6 +487,7 @@ export default function App() {
         height,
         layerColors,
         lineOverrides,
+        barsDamageRepresentation,
       );
     }
   };
@@ -479,6 +513,7 @@ export default function App() {
         height,
         updatedColors,
         lineOverrides,
+        barsDamageRepresentation,
       );
     }
   };
@@ -509,6 +544,7 @@ export default function App() {
         height,
         layerColors,
         updated,
+        barsDamageRepresentation,
       );
     }
   };
@@ -539,6 +575,7 @@ export default function App() {
         height,
         layerColors,
         updated,
+        barsDamageRepresentation,
       );
     }
   };
@@ -569,6 +606,7 @@ export default function App() {
         height,
         layerColors,
         updated,
+        barsDamageRepresentation,
       );
     }
   };
@@ -599,6 +637,32 @@ export default function App() {
         height,
         layerColors,
         updated,
+        barsDamageRepresentation,
+      );
+    }
+  };
+
+  const handleBarsDamageRepresentationChange = (checked: boolean) => {
+    setBarsDamageRepresentation(checked);
+    refreshTimestamp();
+    try {
+      localStorage.setItem(
+        STORAGE_KEYS.BARS_DAMAGE_REPRESENTATION,
+        checked ? "1" : "0",
+      );
+    } catch (e) {
+      console.error("Failed to save delta2corel_BarsDamageRepresentation", e);
+    }
+    if (csvContent) {
+      generateMap(
+        csvContent,
+        mgrsTL,
+        scale,
+        width,
+        height,
+        layerColors,
+        lineOverrides,
+        checked,
       );
     }
   };
@@ -782,6 +846,10 @@ export default function App() {
             onBgOpacityChange={(v) => { setBgOpacity(v); refreshTimestamp(); }}
             bgColor={bgColor}
             onBgColorChange={(v) => { setBgColor(v); refreshTimestamp(); }}
+            barsDamageRepresentation={barsDamageRepresentation}
+            onBarsDamageRepresentationChange={
+              handleBarsDamageRepresentationChange
+            }
           />
         )}
 

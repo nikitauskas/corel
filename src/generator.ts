@@ -73,6 +73,7 @@ export async function generateSVGFromCSV(
   lineOverrides: LineOverrides = { lines: {}, areas: {} },
   onProgress?: OnProgressCallback,
   signal?: AbortSignal,
+  barsDamageRepresentation = true,
 ): Promise<GenerateResult> {
   const TOTAL_STEPS = 5;
   const report = (
@@ -101,6 +102,7 @@ export async function generateSVGFromCSV(
     csvContent,
     (f, detail) => report(1, "Parsing CSV", 0, 15, f, detail),
     signal,
+    barsDamageRepresentation,
   );
 
   // 2/5. Load icon defs from unique SIDCs in CSV
@@ -149,6 +151,7 @@ export async function generateSVGFromCSV(
     map.projectWgs,
     (f, detail) => report(4, "Placing map objects", 60, 88, f * 0.65, detail),
     signal,
+    barsDamageRepresentation,
   );
 
   await resolveOverlappingRenderPoints(

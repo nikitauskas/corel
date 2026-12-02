@@ -52,6 +52,7 @@ export async function parseCSV<T = CsvRow>(
   csvContent: string,
   onProgress?: (fraction: number, detail?: string) => void,
   signal?: AbortSignal,
+  barsDamageRepresentation = true,
 ): Promise<T[]> {
   const maybeYield = createTimeSlicedYielder(16, signal);
   const lines: string[] = [];
@@ -89,7 +90,11 @@ export async function parseCSV<T = CsvRow>(
     const values = parseCSVLine(lines[i]);
     const obj: Record<string, string> = {};
     headers.forEach((header, index) => {
-      obj[header] = values[index] ?? "";
+      let value = values[index] ?? "";
+      if (!barsDamageRepresentation && header === "app6d sidc" && value !== "") {
+        value = replaceSymbol(value, 6, "0");
+      }
+      obj[header] = value;
     });
     result.push(obj as unknown as T);
 
