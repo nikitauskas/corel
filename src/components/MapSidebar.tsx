@@ -350,8 +350,8 @@ export function MapSidebar({
                     }
                   }}
                   className={`w-full flex items-center gap-3 p-2 rounded-lg border transition-all text-left cursor-pointer ${isSelected
-                      ? "bg-blue-600/15 border-blue-500 ring-1 ring-blue-500"
-                      : "bg-gray-800/50 border-gray-700/50 hover:border-gray-500 hover:bg-gray-800"
+                    ? "bg-blue-600/15 border-blue-500 ring-1 ring-blue-500"
+                    : "bg-gray-800/50 border-gray-700/50 hover:border-gray-500 hover:bg-gray-800"
                     }`}
                 >
                   <img
@@ -366,8 +366,8 @@ export function MapSidebar({
                   <div className="flex flex-col justify-center min-w-0">
                     <div
                       className={`text-xs font-mono font-medium truncate ${isSelected
-                          ? "text-white font-semibold"
-                          : "text-gray-200"
+                        ? "text-white font-semibold"
+                        : "text-gray-200"
                         }`}
                       title={bm.name}
                     >
@@ -490,7 +490,7 @@ export function MapSidebar({
 
 
         <CollapsibleSection
-          title="Map Elements"
+          title="Map Elements Representation"
           storageKey="map_elements"
           summary={
             barsDamageRepresentation ? "Bars Damage: On" : "Bars Damage: Off"
@@ -498,7 +498,7 @@ export function MapSidebar({
         >
           <label className="flex items-center justify-between bg-gray-800/50 border border-gray-700/50 rounded-lg px-3 py-2 cursor-pointer select-none hover:border-gray-600 transition-colors">
             <span className="text-xs text-gray-200 font-medium">
-              Bars Damage Representation
+              Damage Representation with Bars
             </span>
             <input
               type="checkbox"

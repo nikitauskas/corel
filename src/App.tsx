@@ -206,7 +206,7 @@ function getInitialBarsDamageRepresentation(): boolean {
       e,
     );
   }
-  return true;
+  return false;
 }
 
 export default function App() {
@@ -297,7 +297,7 @@ export default function App() {
       heightVal: string,
       colorsVal: Record<string, string>,
       lineOverridesVal: LineOverrides,
-      barsDamageVal = true,
+      barsDamageVal = false,
     ) => {
       abortControllerRef.current?.abort();
       const controller = new AbortController();

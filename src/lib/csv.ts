@@ -52,7 +52,7 @@ export async function parseCSV<T = CsvRow>(
   csvContent: string,
   onProgress?: (fraction: number, detail?: string) => void,
   signal?: AbortSignal,
-  barsDamageRepresentation = true,
+  barsDamageRepresentation = false,
 ): Promise<T[]> {
   const maybeYield = createTimeSlicedYielder(16, signal);
   const lines: string[] = [];

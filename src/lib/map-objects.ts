@@ -144,7 +144,7 @@ export async function buildMapObjects(
   projectWgs?: (lat: number, lng: number) => XY | null,
   onProgress?: (fraction: number, detail?: string) => void,
   signal?: AbortSignal,
-  barsDamageRepresentation = true,
+  barsDamageRepresentation = false,
 ): Promise<MapObjectLayout[]> {
   const maybeYield = createTimeSlicedYielder(16, signal);
   const points = filterMapObjectsInsideWindow(

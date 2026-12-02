@@ -73,7 +73,7 @@ export async function generateSVGFromCSV(
   lineOverrides: LineOverrides = { lines: {}, areas: {} },
   onProgress?: OnProgressCallback,
   signal?: AbortSignal,
-  barsDamageRepresentation = true,
+  barsDamageRepresentation = false,
 ): Promise<GenerateResult> {
   const TOTAL_STEPS = 5;
   const report = (
