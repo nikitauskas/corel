@@ -62,8 +62,8 @@ export const objectsToExclude: string[] = [
   // "Схованка",
 ];
 
-function isHQ(sidc) {
-  return [2, 3, 6, 7].includes(Number(sidc[7]));
+function isHQ(sidc: string | undefined) {
+  return [2, 3, 6, 7].includes(Number(sidc?.[7]));
 }
 
 
