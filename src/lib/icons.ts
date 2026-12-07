@@ -219,7 +219,7 @@ function buildIconSymbolDef(
     <g id="${symbolId}">
       <!-- ${label}: content=${scaledContentW.toFixed(4)}x${scaledContentH.toFixed(4)}mm (target=${targetHeightMm}mm), total with padding=${scaledW.toFixed(4)}x${scaledH.toFixed(4)}mm -->
       <g transform="scale(${scale}) translate(${-minX}, ${-minY})">
-        ${geometry}
+        ${geometry.replace(/*replace for KCP white bg */'<g id="3_10"><path d="M129 516L129 756" fill="none" stroke="#FFFFFF" stroke-width="33.2" stroke-linecap="round" stroke-linejoin="round"/></g>', '')}
       </g>
     </g>`;
 

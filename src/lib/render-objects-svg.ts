@@ -25,16 +25,16 @@ function renderConnector(
   isJustVertical = false,
 ): string {
   const stubBottomY = iconBottomY + CONNECTOR_STUB_MM;
-  const startX = isHQ ? renderPt.x - iconW / 2 + 0.46 : renderPt.x;
+  const startX = isHQ ? renderPt.x - iconW / 2 + 0.472 : renderPt.x;
 
   return `      <path
   id="[${idx + 1}] ${escapeXmlAttr(el.pt.name)}"
-  d="M ${startX.toFixed(3)},${iconBottomY.toFixed(3)}
+  d="M ${startX.toFixed(3)},${(iconBottomY - 0.2).toFixed(3)}
      V ${stubBottomY.toFixed(3)}
      ${isJustVertical ? "" : `L ${anchorPt.x.toFixed(3)},${anchorPt.y.toFixed(3)}`}"
   fill="none"
   stroke="#000000"
-  stroke-width="0.26" />`;
+  stroke-width="0.282" />`;
 }
 
 export async function renderElementsSVG(
