@@ -215,11 +215,32 @@ function buildIconSymbolDef(
 
   const symbolId = `icon-mapping-${idx}`;
 
+  const isWhiteVerticalLine = (pathTag) => {
+    const stroke = /stroke="(#FFFFFF|#FFF|white)"/i.test(pathTag);
+    const d = /\sd="([^"]*)"/.exec(pathTag)?.[1];
+    if (!stroke || !d) return false;
+
+    // Only "M x1 y1 L x2 y2" with x1 === x2 (vertical line)
+    const m = /^\s*M\s*(-?[\d.]+)[\s,]+(-?[\d.]+)\s*L\s*(-?[\d.]+)[\s,]+(-?[\d.]+)\s*$/i.exec(d);
+    return !!m && parseFloat(m[1]) === parseFloat(m[3]);
+  };
+
+  const removeWhiteVerticalGroups = (svg) =>
+    svg.replace(
+      // innermost <g>...</g> (no nested <g> inside)
+      /<g\b[^>]*>(?:(?!<g\b)[\s\S])*?<\/g>/g,
+      (group) => {
+        const paths = group.match(/<path\b[^>]*>/g);
+        if (!paths) return group; // no paths -> keep
+        return paths.every(isWhiteVerticalLine) ? '' : group;
+      }
+    );
+
   const symbolContent = `
     <g id="${symbolId}">
       <!-- ${label}: content=${scaledContentW.toFixed(4)}x${scaledContentH.toFixed(4)}mm (target=${targetHeightMm}mm), total with padding=${scaledW.toFixed(4)}x${scaledH.toFixed(4)}mm -->
       <g transform="scale(${scale}) translate(${-minX}, ${-minY})">
-        ${geometry.replace(/*replace for KCP white bg */'<g id="3_10"><path d="M129 516L129 756" fill="none" stroke="#FFFFFF" stroke-width="33.2" stroke-linecap="round" stroke-linejoin="round"/></g>', '')}
+        ${removeWhiteVerticalGroups(geometry)}
       </g>
     </g>`;
 
