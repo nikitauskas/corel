@@ -215,7 +215,7 @@ function buildIconSymbolDef(
 
   const symbolId = `icon-mapping-${idx}`;
 
-  const isWhiteVerticalLine = (pathTag) => {
+  const isWhiteVerticalLine = (pathTag: string) => {
     const stroke = /stroke="(#FFFFFF|#FFF|white)"/i.test(pathTag);
     const d = /\sd="([^"]*)"/.exec(pathTag)?.[1];
     if (!stroke || !d) return false;
@@ -225,11 +225,11 @@ function buildIconSymbolDef(
     return !!m && parseFloat(m[1]) === parseFloat(m[3]);
   };
 
-  const removeWhiteVerticalGroups = (svg) =>
+  const removeWhiteVerticalGroups = (svg: string) =>
     svg.replace(
       // innermost <g>...</g> (no nested <g> inside)
       /<g\b[^>]*>(?:(?!<g\b)[\s\S])*?<\/g>/g,
-      (group) => {
+      (group: string) => {
         const paths = group.match(/<path\b[^>]*>/g);
         if (!paths) return group; // no paths -> keep
         return paths.every(isWhiteVerticalLine) ? '' : group;
