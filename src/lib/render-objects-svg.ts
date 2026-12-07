@@ -24,8 +24,8 @@ function renderConnector(
   isHQ = false,
   isJustVertical = false,
 ): string {
-  const stubBottomY = iconBottomY + (isHQ ? 8 : CONNECTOR_STUB_MM);
-  const startX = isHQ ? renderPt.x - iconW / 2 + 0.2 : renderPt.x;
+  const stubBottomY = iconBottomY + CONNECTOR_STUB_MM;
+  const startX = isHQ ? renderPt.x - iconW / 2 + 0.46 : renderPt.x;
 
   return `      <path
   id="[${idx + 1}] ${escapeXmlAttr(el.pt.name)}"
@@ -33,8 +33,8 @@ function renderConnector(
      V ${stubBottomY.toFixed(3)}
      ${isJustVertical ? "" : `L ${anchorPt.x.toFixed(3)},${anchorPt.y.toFixed(3)}`}"
   fill="none"
-  stroke="#333333"
-  stroke-width="0.4" />`;
+  stroke="#000000"
+  stroke-width="0.26" />`;
 }
 
 export async function renderElementsSVG(
