@@ -62,6 +62,11 @@ export const objectsToExclude: string[] = [
   // "Схованка",
 ];
 
+function isHQ(sidc) {
+  return [2, 3, 6, 7].includes(Number(sidc[7]));
+}
+
+
 export function filterMapObjectsInsideWindow(
   csvData: CsvRow[],
   project: (mgrs: string) => XY | null,
@@ -114,9 +119,7 @@ export function filterMapObjectsInsideWindow(
       count: row["objects count"]?.trim() || "",
       name: row.name?.trim() || "",
       desc: row["object creator"]?.trim() || "",
-      isHQ:
-        (row["Штаб / тактична група / індикатор хибності"]?.trim() || "") ===
-        "Штаб",
+      isHQ: isHQ(row["app6d sidc"]?.trim()),
       higherFrmation: row["Вище формування"]?.trim() || "",
       comments: row.comments?.trim() || "",
       echelon: row.Ешелон?.trim() || "",
@@ -299,7 +302,7 @@ export async function buildMapObjects(
 
     const rightLabel = labelBuilder(
       rightLabelText,
-      [xIconRight, yIconBottom],
+      [xIconRight, isHQ ? yIconBottom - 7 : yIconBottom],
       "start",
       "up",
       "md",
@@ -341,7 +344,7 @@ export async function buildMapObjects(
 
     const bottomLabel = labelBuilder(
       bottomLabelText,
-      isHQ ? [xIconLeft, yIconBottom] : [xIconCenter, yIconBottom],
+      isHQ ? [xIconLeft + 0.3, yIconBottom - 6] : [xIconCenter, yIconBottom],
       isHQ ? "start" : "middle",
       "down",
       "md",
