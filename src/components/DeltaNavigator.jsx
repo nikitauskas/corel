@@ -5,6 +5,10 @@ import { renderMilSymPreviewToSvg } from "../lib/scid-delta-symbols-min.js";
 const low = (s) => (s || '').toLowerCase();
 const LIMIT = 300;
 
+// Ukrainian alphabetical order (є, і, ї, ґ handled correctly); numbers compare as numbers
+const collator = new Intl.Collator('uk', { sensitivity: 'base', numeric: true });
+const byUa = (a, b) => collator.compare(a.name_ua || a.name_en, b.name_ua || b.name_en);
+
 /* ---------- icons ---------- */
 const Icon = ({ d, className = 'w-5 h-5' }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
@@ -47,6 +51,7 @@ function buildIndex(data) {
   const root = { name_ua: 'Усі об’єкти', name_en: 'All objects', children: structuredClone(data), _parent: null };
   const all = [];
   (function walk(list, parent, depth) {
+    list.sort(byUa); // sort every level of the tree
     for (const n of list) {
       n._parent = parent;
       n._depth = depth;
@@ -169,7 +174,7 @@ export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }) {
             onClick={up}
             disabled={!cur._parent}
             title="Go up (Backspace / Esc)"
-            className={'shrink-0 p-2 rounded-lg text-[#d0d3da] hover:bg-[#4674dc] hover:text-white disabled:opacity-30 disabled:hover:bg-transparent ' + (sel === -1 ? 'ring-1 ring-[#4a7bd9] bg-[#3d4559]' : '')}
+            className={'cursor-pointer shrink-0 p-2 rounded-lg text-[#d0d3da] hover:bg-[#4674dc] hover:text-white disabled:opacity-30 disabled:hover:bg-transparent ' + (sel === -1 ? 'ring-1 ring-[#4a7bd9] bg-[#3d4559]' : '')}
           >
             <Icon d={UP} />
           </button>
@@ -229,7 +234,7 @@ export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }) {
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={(e) => { e.stopPropagation(); go(n); }}
                     title="Open (→)"
-                    className="relative shrink-0 w-16 self-stretch flex items-center justify-center text-[#d0d3da] hover:bg-[#4674dc] hover:text-white before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:h-8 before:w-px before:bg-[#545a68] hover:before:opacity-0"
+                    className="cursor-pointer relative shrink-0 w-16 self-stretch flex items-center justify-center text-[#d0d3da] hover:bg-[#4674dc] hover:text-white before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:h-8 before:w-px before:bg-[#545a68] hover:before:opacity-0"
                   >  {kids > 0 && <span className="shrink-0 text-xs">{kids}</span>}
                     <Icon d={CHEVRON} className="w-5 h-5" />
                   </button>
