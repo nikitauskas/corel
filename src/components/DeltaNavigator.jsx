@@ -63,7 +63,7 @@ function buildIndex(data) {
 function Hl({ text, re }) {
   if (!re || !text) return text;
   return text.split(re).map((p, i) =>
-    i % 2 ? <mark key={i} className="bg-yellow-200 dark:bg-yellow-500/40 text-inherit rounded px-0.5">{p}</mark> : p
+    i % 2 ? <mark key={i} className="bg-white/20 text-white rounded px-0.5">{p}</mark> : p
   );
 }
 
@@ -74,6 +74,7 @@ export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }) {
   const [cur, setCur] = useState(root);
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
+  const [kbd, setKbd] = useState(true); // outline only while navigating with the keyboard
   const pending = useRef(null);
   const rootRef = useRef(null);
   const inputRef = useRef(null);
@@ -119,7 +120,8 @@ export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }) {
 
   useEffect(() => {
     const el = listRef.current && listRef.current.querySelector('[data-i="' + sel + '"]');
-    if (el) el.scrollIntoView({ block: 'nearest' });
+    if (sel < 0) { if (listRef.current) listRef.current.scrollTop = 0; }
+    else if (el) el.scrollIntoView({ block: 'nearest' });
   }, [sel, items]);
 
   const go = (node) => { setCur(node); setQ(''); };
@@ -134,10 +136,11 @@ export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }) {
   };
 
   const onKeyDown = (e) => {
+    setKbd(true);
     const n = shown[sel];
     if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(s + 1, shown.length - 1)); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => Math.max(s - 1, 0)); }
-    else if (e.key === 'Enter') { e.preventDefault(); if (n) open(n); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => (s > 0 ? s - 1 : cur._parent ? -1 : 0)); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (sel === -1) up(); else if (n) open(n); }
     else if (e.key === 'Escape') { e.preventDefault(); q ? setQ('') : up(); }
     else if (e.key === 'Backspace' && !q) { e.preventDefault(); up(); }
     else if (e.key === 'ArrowLeft' && !q) { e.preventDefault(); up(); }
@@ -148,7 +151,7 @@ export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }) {
   for (let c = cur; c; c = c._parent) crumbs.unshift(c);
 
   return (
-    <div ref={rootRef} className="h-full max-w-3xl mx-auto p-3 sm:p-6 flex flex-col gap-3">
+    <div ref={rootRef} className="h-full max-w-3xl mx-auto p-3 sm:p-6 flex flex-col gap-3 text-[#d0d3da]">
       <input
         ref={inputRef}
         autoFocus
@@ -156,35 +159,35 @@ export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }) {
         onChange={(e) => setQ(e.target.value)}
         onKeyDown={onKeyDown}
         placeholder="Пошук / Search… (Винищувач, Fighter)"
-        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-4 py-3 text-base outline-none focus:ring-2 focus:ring-indigo-500"
+        className="w-full rounded-lg bg-[#434753] text-[#e1e4ea] placeholder-[#9a9fab] px-4 py-3 text-base outline-none focus:ring-2 focus:ring-[#4a7bd9]"
       />
 
-      <div className="flex-1 min-h-0 flex flex-col rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
-        <div className="flex items-center gap-3 px-3 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/60">
+      <div className="flex-1 min-h-0 flex flex-col rounded-xl border border-[#3b4252] bg-[#2d3341] overflow-hidden">
+        <div className="flex items-center gap-3 px-3 py-2.5 border-b border-[#3b4252] bg-[#323949]">
           <button
             onMouseDown={(e) => e.preventDefault()}
             onClick={up}
             disabled={!cur._parent}
             title="Go up (Backspace / Esc)"
-            className="shrink-0 p-2 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-30 disabled:hover:bg-transparent"
+            className={'shrink-0 p-2 rounded-lg text-[#d0d3da] hover:bg-[#4674dc] hover:text-white disabled:opacity-30 disabled:hover:bg-transparent ' + (sel === -1 ? 'ring-1 ring-[#4a7bd9] bg-[#3d4559]' : '')}
           >
             <Icon d={UP} />
           </button>
           <div className="min-w-0 flex-1">
-            <div className="font-semibold text-slate-900 dark:text-slate-100 truncate">{cur.name_ua}</div>
-            <div className="text-sm text-slate-500 dark:text-slate-400 truncate">{cur.name_en}</div>
+            <div className="font-semibold text-[#e1e4ea] truncate">{cur.name_ua}</div>
+            <div className="text-sm text-[#8b91a0] truncate">{cur.name_en}</div>
           </div>
-          <div className="shrink-0 text-xs text-slate-500 dark:text-slate-400">
+          <div className="shrink-0 text-xs text-[#8b91a0]">
             {tokens.length ? items.length + ' found' : items.length + ' items'}
           </div>
         </div>
 
         {cur !== root && !tokens.length && (
-          <div className="flex flex-wrap items-center gap-1 px-4 py-1.5 text-xs text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex flex-wrap items-center gap-1 px-4 py-1.5 text-xs text-[#8b91a0] border-b border-[#3b4252]">
             {crumbs.map((c, i) => (
               <React.Fragment key={i}>
                 {i > 0 && <span>›</span>}
-                <button onMouseDown={(e) => e.preventDefault()} onClick={() => go(c)} className="hover:text-indigo-600 dark:hover:text-indigo-400 hover:underline">
+                <button onMouseDown={(e) => e.preventDefault()} onClick={() => go(c)} className="hover:text-[#7e99e6] hover:underline">
                   {c === root ? 'Усі' : c.name_ua}
                 </button>
               </React.Fragment>
@@ -193,53 +196,53 @@ export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }) {
         )}
 
         <div ref={listRef} className="flex-1 overflow-y-auto">
-          {shown.length === 0 && <div className="p-8 text-center text-slate-500 dark:text-slate-400">Nothing found</div>}
+          {shown.length === 0 && <div className="p-8 text-center text-[#8b91a0]">Nothing found</div>}
           {shown.map((n, i) => {
             const kids = n.children ? n.children.length : 0;
             return (
               <div
                 key={n._pe.join('>')}
                 data-i={i}
-                onMouseMove={() => sel !== i && setSel(i)}
+                onMouseMove={() => { setKbd(false); if (sel !== i) setSel(i); }}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => open(n)}
-                className={'flex items-center gap-3 px-4 py-2 cursor-pointer border-b border-slate-100 dark:border-slate-800 ' + (i === sel ? 'bg-indigo-50 dark:bg-indigo-500/15' : '')}
+                className={'flex items-stretch h-16 cursor-pointer border-b border-[#3b4252] ' + (kbd && i === sel ? 'ring-1 ring-inset ring-[#4a7bd9]' : '')}
               >
-                <div className={'shrink-0 w-7 h-7 flex items-center justify-center ' + (kids && !n.sidc ? 'text-amber-500' : 'text-slate-500 dark:text-slate-400')}>
-                  {n.sidc ? renderSidcIcon(n.sidc) : <Icon d={FOLDER} className="w-6 h-6" />}
-                </div>
-                <div className="min-w-0 flex-1">
-                  {tokens.length > 0 && n._parent !== root && (
-                    <div className="text-[11px] text-slate-400 dark:text-slate-500 truncate">{n._pu.slice(0, -1).join(' › ')}</div>
-                  )}
-                  <div className="text-slate-900 dark:text-slate-100 truncate"><Hl text={n.name_ua} re={re} /></div>
-                  <div className="text-sm text-slate-500 dark:text-slate-400 truncate"><Hl text={n.name_en} re={re} /></div>
-                </div>
-                {n.geojson_geometry && (
-                  <span title={n.delta_geometry} className="hidden sm:inline shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">{n.geojson_geometry}</span>
-                )}
-                {kids > 0 && (
-                  <div className="shrink-0 flex items-center gap-1 text-xs text-slate-400 dark:text-slate-500">
-                    {kids}
-                    <button
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={(e) => { e.stopPropagation(); go(n); }}
-                      title="Open (→)"
-                      className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
-                    >
-                      <Icon d={CHEVRON} className="w-5 h-5" />
-                    </button>
+                <div className="group flex-1 min-w-0 flex items-center gap-3 pl-4 pr-3 hover:bg-[#4674dc]">
+                  <div className={'shrink-0 w-7 h-7 [&_svg]:w-full [&_svg]:h-full flex items-center justify-center ' + (kids && !n.sidc ? 'text-[#d0d3da]' : 'text-[#c9ccd4]')}>
+                    {n.sidc ? renderSidcIcon(n.sidc) : <Icon d={FOLDER} className="w-6 h-6" />}
                   </div>
+                  <div className="min-w-0 flex-1">
+                    {tokens.length > 0 && n._parent !== root && (
+                      <div className="text-[11px] text-[#7a8090] group-hover:text-[#dbe4fb] truncate">{n._pu.slice(0, -1).join(' › ')}</div>
+                    )}
+                    <div className="text-[#d0d3da] group-hover:text-white truncate"><Hl text={n.name_ua} re={re} /></div>
+                    <div className="text-sm text-[#8b91a0] group-hover:text-[#dbe4fb] truncate"><Hl text={n.name_en} re={re} /></div>
+                  </div>
+                  {n.geojson_geometry && (
+                    <span title={n.delta_geometry} className="hidden sm:inline shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-[#3b4252] text-[#aab0bd]">{n.geojson_geometry}</span>
+                  )}
+                  {kids > 0 && <span className="shrink-0 text-xs text-[#7a8090]">{kids}</span>}
+                </div>
+                {kids > 0 && (
+                  <button
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={(e) => { e.stopPropagation(); go(n); }}
+                    title="Open (→)"
+                    className="relative shrink-0 w-16 self-stretch flex items-center justify-center text-[#d0d3da] hover:bg-[#4674dc] hover:text-white before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:h-8 before:w-px before:bg-[#545a68] hover:before:opacity-0"
+                  >
+                    <Icon d={CHEVRON} className="w-5 h-5" />
+                  </button>
                 )}
               </div>
             );
           })}
-          {items.length > LIMIT && <div className="p-3 text-center text-xs text-slate-500 dark:text-slate-400">Showing first {LIMIT} of {items.length} — refine your search</div>}
+          {items.length > LIMIT && <div className="p-3 text-center text-xs text-[#8b91a0]">Showing first {LIMIT} of {items.length} — refine your search</div>}
         </div>
       </div>
 
-      <div className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap gap-x-4 gap-y-1 justify-center">
-        <span>↑ ↓ move</span><span>Enter select (SIDC)</span><span>→ open folder</span><span>Backspace / Esc up</span><span>type to search</span>
+      <div className="text-xs text-[#7a8090] flex flex-wrap gap-x-4 gap-y-1 justify-center">
+        <span>↑ ↓ move (↑ from first row = go up)</span><span>Enter select (SIDC)</span><span>→ open folder</span><span>Backspace / Esc up</span>
       </div>
     </div>
   );
