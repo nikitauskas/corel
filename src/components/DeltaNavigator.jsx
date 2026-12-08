@@ -209,8 +209,8 @@ export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }) {
                 className={'flex items-stretch h-16 cursor-pointer border-b border-[#3b4252] ' + (kbd && i === sel ? 'ring-1 ring-inset ring-[#4a7bd9]' : '')}
               >
                 <div className="group flex-1 min-w-0 flex items-center gap-3 pl-4 pr-3 hover:bg-[#4674dc]">
-                  <div className={'shrink-0 w-7 h-7 [&_svg]:w-full [&_svg]:h-full flex items-center justify-center ' + (kids && !n.sidc ? 'text-[#d0d3da]' : 'text-[#c9ccd4]')}>
-                    {n.sidc ? renderSidcIcon(n.sidc) : <Icon d={FOLDER} className="w-6 h-6" />}
+                  <div className={`shrink-0 w-7 h-7 ${n.sidc ? '[&_svg]:w-full [&_svg]:h-full' : ''} flex items-center justify-center ${kids && !n.sidc ? 'text-[#d0d3da]' : 'text-[#c9ccd4]'}`}>
+                    {n.sidc ? renderSidcIcon(n.sidc) : <Icon d={FOLDER} className="w-5 h-5" />}
                   </div>
                   <div className="min-w-0 flex-1">
                     {tokens.length > 0 && n._parent !== root && (
@@ -222,7 +222,7 @@ export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }) {
                   {n.geojson_geometry && (
                     <span title={n.delta_geometry} className="hidden sm:inline shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-[#3b4252] text-[#aab0bd]">{n.geojson_geometry}</span>
                   )}
-                  {kids > 0 && <span className="shrink-0 text-xs text-[#7a8090]">{kids}</span>}
+
                 </div>
                 {kids > 0 && (
                   <button
@@ -230,7 +230,7 @@ export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }) {
                     onClick={(e) => { e.stopPropagation(); go(n); }}
                     title="Open (→)"
                     className="relative shrink-0 w-16 self-stretch flex items-center justify-center text-[#d0d3da] hover:bg-[#4674dc] hover:text-white before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:h-8 before:w-px before:bg-[#545a68] hover:before:opacity-0"
-                  >
+                  >  {kids > 0 && <span className="shrink-0 text-xs">{kids}</span>}
                     <Icon d={CHEVRON} className="w-5 h-5" />
                   </button>
                 )}
