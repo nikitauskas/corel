@@ -1,16 +1,43 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import deltaJson from "./delta_objects_tree.json";
-import { renderMilSymPreviewToSvg } from "../lib/scid-delta-symbols-min.js";
+import deltaJson from './delta_objects_tree.json';
+import { renderMilSymPreviewToSvg } from '../lib/scid-delta-symbols-min.js';
 
-const low = (s) => (s || '').toLowerCase();
+/* ---------- types ---------- */
+/** Node as stored in delta_objects_tree.json */
+export interface RawNode {
+  name_en: string;
+  name_ua: string;
+  sidc?: string;
+  delta_geometry?: string;
+  geojson_geometry?: string;
+  children?: RawNode[];
+}
+
+/** Node after indexing (adds navigation / search helpers) */
+export interface TreeNode extends Omit<RawNode, 'children'> {
+  children?: TreeNode[];
+  _parent: TreeNode | null;
+  _depth: number;
+  _pe: string[]; // path, English
+  _pu: string[]; // path, Ukrainian
+  _hay: string; // lower-cased searchable text
+}
+
+export interface DeltaNavigatorProps {
+  /** Receives a SIDC, returns the icon to render next to the element */
+  renderSidcIcon?: (sidc: string) => React.ReactNode;
+}
+
+const low = (s?: string): string => (s || '').toLowerCase();
 const LIMIT = 300;
 
 // Ukrainian alphabetical order (є, і, ї, ґ handled correctly); numbers compare as numbers
 const collator = new Intl.Collator('uk', { sensitivity: 'base', numeric: true });
-const byUa = (a, b) => collator.compare(a.name_ua || a.name_en, b.name_ua || b.name_en);
+const byUa = (a: RawNode, b: RawNode): number =>
+  collator.compare(a.name_ua || a.name_en, b.name_ua || b.name_en);
 
 /* ---------- icons ---------- */
-const Icon = ({ d, className = 'w-5 h-5' }) => (
+const Icon = ({ d, className = 'w-5 h-5' }: { d: string[]; className?: string }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
     {d.map((p, i) => <path key={i} d={p} />)}
   </svg>
@@ -19,98 +46,112 @@ const UP = ['M14 9 9 4 4 9', 'M20 20h-7a4 4 0 0 1-4-4V4'];
 const CHEVRON = ['m9 18 6-6-6-6'];
 const FOLDER = ['M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'];
 
-// Placeholder: pass a SIDC, get an SVG. Replace with the real symbol renderer
-// (or pass your own function through the `renderSidcIcon` prop).
-export function sidcPlaceholder(sidc) {
-  console.log("sidc---->", sidc);
+// Pass a SIDC, get an SVG. Replace with your own function through the `renderSidcIcon` prop.
+export function sidcPlaceholder(sidc: string): React.ReactNode {
+  console.log('sidc---->', sidc);
   try {
     const options = {
       width: 24,
       height: 24,
       padding: 0,
       sidc,
-      coordinates: [
-        [10, 10],
-      ],
+      coordinates: [[10, 10]],
     };
 
     const padding = 10;
-    const iconContent = renderMilSymPreviewToSvg(options, padding);
+    const iconContent: string = renderMilSymPreviewToSvg(options, padding);
 
-
-    return (<div dangerouslySetInnerHTML={{ __html: iconContent }} />);
-
+    return <div dangerouslySetInnerHTML={{ __html: iconContent }} />;
   } catch (e) {
-
-    console.log("error ---->", e);
+    console.log('error ---->', e);
+    return null;
   }
 }
 
 /* ---------- data ---------- */
-function buildIndex(data) {
-  const root = { name_ua: 'Усі об’єкти', name_en: 'All objects', children: structuredClone(data), _parent: null };
-  const all = [];
-  (function walk(list, parent, depth) {
+function buildIndex(data: RawNode[]): { root: TreeNode; all: TreeNode[] } {
+  const root: TreeNode = {
+    name_ua: 'Усі об’єкти',
+    name_en: 'All objects',
+    children: structuredClone(data) as TreeNode[],
+    _parent: null,
+    _depth: 0,
+    _pe: [],
+    _pu: [],
+    _hay: '',
+  };
+  const all: TreeNode[] = [];
+  (function walk(list: TreeNode[], parent: TreeNode, depth: number) {
     list.sort(byUa); // sort every level of the tree
     for (const n of list) {
       n._parent = parent;
       n._depth = depth;
-      n._pe = parent._pe ? [...parent._pe, n.name_en] : [n.name_en];
-      n._pu = parent._pu ? [...parent._pu, n.name_ua] : [n.name_ua];
+      n._pe = [...parent._pe, n.name_en];
+      n._pu = [...parent._pu, n.name_ua];
       n._hay = low(n.name_ua) + '\n' + low(n.name_en);
       all.push(n);
       if (n.children) walk(n.children, n, depth + 1);
     }
-  })(root.children, root, 1);
+  })(root.children as TreeNode[], root, 1);
   return { root, all };
 }
 
-function Hl({ text, re }) {
-  if (!re || !text) return text;
-  return text.split(re).map((p, i) =>
-    i % 2 ? <mark key={i} className="bg-white/20 text-white rounded px-0.5">{p}</mark> : p
+function Hl({ text, re }: { text?: string; re: RegExp | null }) {
+  if (!re || !text) return <>{text}</>;
+  return (
+    <>
+      {text.split(re).map((p, i) =>
+        i % 2 ? <mark key={i} className="bg-white/20 text-white rounded px-0.5">{p}</mark> : p
+      )}
+    </>
   );
 }
 
-const { root, all } = buildIndex(deltaJson);
+const { root, all } = buildIndex(deltaJson as RawNode[]);
 
 /* ---------- component ---------- */
-export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }) {
-  const [cur, setCur] = useState(root);
+export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }: DeltaNavigatorProps) {
+  const [cur, setCur] = useState<TreeNode>(root);
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
   const [kbd, setKbd] = useState(true); // outline only while navigating with the keyboard
-  const pending = useRef(null);
-  const rootRef = useRef(null);
-  const inputRef = useRef(null);
-  const listRef = useRef(null);
+  const pending = useRef<TreeNode | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
-  const focusInput = () => inputRef.current && inputRef.current.focus({ preventScroll: true });
+  const focusInput = () => inputRef.current?.focus({ preventScroll: true });
 
   // focus the search input as soon as the component becomes visible
   useEffect(() => {
     const el = rootRef.current;
     if (!el) return;
-    const io = new IntersectionObserver(([e]) => e.isIntersecting && focusInput());
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) focusInput();
+    });
     io.observe(el);
     return () => io.disconnect();
   }, []);
 
   const tokens = useMemo(() => low(q).split(/\s+/).filter(Boolean), [q]);
   const re = useMemo(
-    () => tokens.length ? new RegExp('(' + tokens.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi') : null,
+    () =>
+      tokens.length
+        ? new RegExp('(' + tokens.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi')
+        : null,
     [tokens]
   );
 
-  const items = useMemo(() => {
+  const items = useMemo<TreeNode[]>(() => {
     if (!tokens.length) return cur.children || [];
     const first = tokens[0];
-    const rank = (n) => (low(n.name_ua).startsWith(first) || low(n.name_en).startsWith(first) ? 0 : 1);
-    return all.filter((n) => tokens.every((t) => n._hay.includes(t)))
-      .map((n, i) => [n, i])
+    const rank = (n: TreeNode) => (low(n.name_ua).startsWith(first) || low(n.name_en).startsWith(first) ? 0 : 1);
+    return all
+      .filter((n) => tokens.every((t) => n._hay.includes(t)))
+      .map((n, i): [TreeNode, number] => [n, i])
       .sort((a, b) => rank(a[0]) - rank(b[0]) || a[0]._depth - b[0]._depth || a[1] - b[1])
       .map((x) => x[0]);
-  }, [tokens, cur, all]);
+  }, [tokens, cur]);
   const shown = items.slice(0, LIMIT);
 
   useEffect(() => {
@@ -124,36 +165,43 @@ export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }) {
   }, [items]);
 
   useEffect(() => {
-    const el = listRef.current && listRef.current.querySelector('[data-i="' + sel + '"]');
-    if (sel < 0) { if (listRef.current) listRef.current.scrollTop = 0; }
-    else if (el) el.scrollIntoView({ block: 'nearest' });
+    const list = listRef.current;
+    if (!list) return;
+    if (sel < 0) {
+      list.scrollTop = 0;
+      return;
+    }
+    list.querySelector<HTMLElement>(`[data-i="${sel}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [sel, items]);
 
-  const go = (node) => { setCur(node); setQ(''); };
+  const go = (node: TreeNode) => {
+    setCur(node);
+    setQ('');
+  };
   const up = () => {
     if (!cur._parent) return;
     pending.current = cur;
     go(cur._parent);
   };
-  const open = (n) => {
+  const open = (n: TreeNode) => {
     if (n.sidc) alert(n.sidc);
     else if (n.children && n.children.length) go(n);
   };
 
-  const onKeyDown = (e) => {
+  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     setKbd(true);
-    const n = shown[sel];
+    const n: TreeNode | undefined = shown[sel];
     if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(s + 1, shown.length - 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => (s > 0 ? s - 1 : cur._parent ? -1 : 0)); }
     else if (e.key === 'Enter') { e.preventDefault(); if (sel === -1) up(); else if (n) open(n); }
-    else if (e.key === 'Escape') { e.preventDefault(); q ? setQ('') : up(); }
+    else if (e.key === 'Escape') { e.preventDefault(); if (q) setQ(''); else up(); }
     else if (e.key === 'Backspace' && !q) { e.preventDefault(); up(); }
     else if (e.key === 'ArrowLeft' && !q) { e.preventDefault(); up(); }
-    else if (e.key === 'ArrowRight' && e.target.selectionStart === q.length && n && n.children) { e.preventDefault(); go(n); }
+    else if (e.key === 'ArrowRight' && e.currentTarget.selectionStart === q.length && n && n.children) { e.preventDefault(); go(n); }
   };
 
-  const crumbs = [];
-  for (let c = cur; c; c = c._parent) crumbs.unshift(c);
+  const crumbs: TreeNode[] = [];
+  for (let c: TreeNode | null = cur; c; c = c._parent) crumbs.unshift(c);
 
   return (
     <div ref={rootRef} className="h-full max-w-3xl mx-auto p-3 sm:p-6 flex flex-col gap-3 text-[#d0d3da]">
@@ -228,7 +276,6 @@ export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }) {
                   {n.geojson_geometry && (
                     <span title={n.delta_geometry} className="hidden sm:inline shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-[#3b4252] text-[#aab0bd]">{n.geojson_geometry}</span>
                   )}
-
                 </div>
                 {kids > 0 && (
                   <button
@@ -236,7 +283,8 @@ export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }) {
                     onClick={(e) => { e.stopPropagation(); go(n); }}
                     title="Open (→)"
                     className="cursor-pointer relative shrink-0 w-16 self-stretch flex items-center justify-center text-[#d0d3da] hover:bg-[#4674dc] hover:text-white group-hover:text-white before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:h-8 before:w-px before:bg-[#545a68] hover:before:opacity-0 group-hover:before:opacity-0"
-                  >  {kids > 0 && <span className="shrink-0 text-xs">{kids}</span>}
+                  >
+                    <span className="shrink-0 text-xs">{kids}</span>
                     <Icon d={CHEVRON} className="w-5 h-5" />
                   </button>
                 )}
