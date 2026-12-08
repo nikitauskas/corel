@@ -216,7 +216,7 @@ export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }) {
                 onClick={() => open(n)}
                 className={'flex items-center gap-3 px-4 py-2 cursor-pointer border-b border-slate-100 dark:border-slate-800 ' + (i === sel ? 'bg-indigo-50 dark:bg-indigo-500/15' : '')}
               >
-                <div className={'shrink-0 w-7 h-7 flex items-center justify-center ' + (kids ? 'text-amber-500' : 'text-slate-500 dark:text-slate-400')}>
+                <div className={'shrink-0 w-7 h-7 flex items-center justify-center [&_svg]:w-full [&_svg]:h-full ' + (kids ? 'text-amber-500' : 'text-slate-500 dark:text-slate-400')}>
                   {kids ? <Icon d={FOLDER} className="w-6 h-6" /> : n.sidc ? renderSidcIcon(n.sidc) : null}
                 </div>
                 <div className="min-w-0 flex-1">
