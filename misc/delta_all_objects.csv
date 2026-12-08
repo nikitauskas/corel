@@ -1,7 +1,7 @@
 Symbol,SIDC,DeltaGeometryType,GeoJsonGeometryType,[EN] Name,[UA] Назва,Symbol,,
-,10010000000000000000,['AbsolutePointTypeCustom'],['Point'],->Unknown,->Невідомо,,1720,total
-,10010100000000000000,['AbsolutePointTypeCustom'],['Point'],->Air,->Повітряний простір,,99,areas
-,10010100001100000000,['AbsolutePointTypeCustom'],['Point'],->Air ->Military,->Повітряний простір ->Військовий повітряний засіб повітряний засіб,,80,lines
+,10030102001302001611,['AbsolutePointTypeCustom'],['Point'],->Unknown,->Невідомо,,1720,total
+,10010102001104000099,['AbsolutePointTypeCustom'],['Point'],->Air,->Повітряний простір,,99,areas
+,10030107001104000099,['AbsolutePointTypeCustom'],['Point'],->Air ->Military,->Повітряний простір ->Військовий повітряний засіб повітряний засіб,,80,lines
 ,10010100001101000000,['AbsolutePointTypeCustom'],['Point'],->Air ->Military ->Fixed Wing,->Повітряний простір ->Військовий повітряний засіб ->Літак,,,
 ,10010100001101010000,['AbsolutePointTypeCustom'],['Point'],->Air ->Military ->Fixed Wing ->Medical Evacuation (MEDEVAC),->Повітряний простір ->Військовий повітряний засіб ->Літак ->Санітарний літак (медичної евакуації) (MEDEVAC),,,
 ,10010100001101020000,['AbsolutePointTypeCustom'],['Point'],->Air ->Military ->Fixed Wing ->Attack/Strike,->Повітряний простір ->Військовий повітряний засіб ->Літак ->Штурмовик / ударний літак,,,
