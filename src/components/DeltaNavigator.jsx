@@ -11,7 +11,7 @@ const Icon = ({ d, className = 'w-5 h-5' }) => (
     {d.map((p, i) => <path key={i} d={p} />)}
   </svg>
 );
-const UP = ['M14 9 9 4 4 9', 'M20 20h-4a4 4 0 0 1-4-4V4'];
+const UP = ['M14 9 9 4 4 9', 'M20 20h-7a4 4 0 0 1-4-4V4'];
 const CHEVRON = ['m9 18 6-6-6-6'];
 const FOLDER = ['M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'];
 
@@ -74,7 +74,6 @@ export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }) {
   const [cur, setCur] = useState(root);
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
-  const [toast, setToast] = useState('');
   const pending = useRef(null);
   const rootRef = useRef(null);
   const inputRef = useRef(null);
@@ -123,12 +122,6 @@ export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }) {
     if (el) el.scrollIntoView({ block: 'nearest' });
   }, [sel, items]);
 
-  useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(''), 1800);
-    return () => clearTimeout(t);
-  }, [toast]);
-
   const go = (node) => { setCur(node); setQ(''); };
   const up = () => {
     if (!cur._parent) return;
@@ -136,12 +129,8 @@ export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }) {
     go(cur._parent);
   };
   const open = (n) => {
-    if (n.children && n.children.length) go(n);
-    else if (tokens.length) { pending.current = n; go(n._parent); }
-    else {
-      try { navigator.clipboard.writeText(n.sidc); } catch (e) { }
-      setToast('SIDC ' + n.sidc);
-    }
+    if (n.sidc) alert(n.sidc);
+    else if (n.children && n.children.length) go(n);
   };
 
   const onKeyDown = (e) => {
@@ -152,7 +141,7 @@ export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }) {
     else if (e.key === 'Escape') { e.preventDefault(); q ? setQ('') : up(); }
     else if (e.key === 'Backspace' && !q) { e.preventDefault(); up(); }
     else if (e.key === 'ArrowLeft' && !q) { e.preventDefault(); up(); }
-    else if (e.key === 'ArrowRight' && !q && n && n.children) { e.preventDefault(); go(n); }
+    else if (e.key === 'ArrowRight' && e.target.selectionStart === q.length && n && n.children) { e.preventDefault(); go(n); }
   };
 
   const crumbs = [];
@@ -216,8 +205,8 @@ export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }) {
                 onClick={() => open(n)}
                 className={'flex items-center gap-3 px-4 py-2 cursor-pointer border-b border-slate-100 dark:border-slate-800 ' + (i === sel ? 'bg-indigo-50 dark:bg-indigo-500/15' : '')}
               >
-                <div className={'shrink-0 w-7 h-7 flex items-center justify-center [&_svg]:w-full [&_svg]:h-full ' + (kids ? 'text-amber-500' : 'text-slate-500 dark:text-slate-400')}>
-                  {kids ? <Icon d={FOLDER} className="w-6 h-6" /> : n.sidc ? renderSidcIcon(n.sidc) : null}
+                <div className={'shrink-0 w-7 h-7 flex items-center justify-center ' + (kids && !n.sidc ? 'text-amber-500' : 'text-slate-500 dark:text-slate-400')}>
+                  {n.sidc ? renderSidcIcon(n.sidc) : <Icon d={FOLDER} className="w-6 h-6" />}
                 </div>
                 <div className="min-w-0 flex-1">
                   {tokens.length > 0 && n._parent !== root && (
@@ -230,8 +219,16 @@ export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }) {
                   <span title={n.delta_geometry} className="hidden sm:inline shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">{n.geojson_geometry}</span>
                 )}
                 {kids > 0 && (
-                  <div className="shrink-0 flex items-center gap-0.5 text-xs text-slate-400 dark:text-slate-500">
-                    {kids}<Icon d={CHEVRON} className="w-4 h-4" />
+                  <div className="shrink-0 flex items-center gap-1 text-xs text-slate-400 dark:text-slate-500">
+                    {kids}
+                    <button
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={(e) => { e.stopPropagation(); go(n); }}
+                      title="Open (→)"
+                      className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                    >
+                      <Icon d={CHEVRON} className="w-5 h-5" />
+                    </button>
                   </div>
                 )}
               </div>
@@ -242,9 +239,8 @@ export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }) {
       </div>
 
       <div className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap gap-x-4 gap-y-1 justify-center">
-        <span>↑ ↓ move</span><span>Enter open / copy SIDC</span><span>Backspace / Esc up</span><span>type to search</span>
+        <span>↑ ↓ move</span><span>Enter select (SIDC)</span><span>→ open folder</span><span>Backspace / Esc up</span><span>type to search</span>
       </div>
-      {toast && <div className="fixed bottom-6 left-1/2 -translate-x-1/2 px-4 py-2 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-sm shadow-lg">{toast}</div>}
     </div>
   );
 }
