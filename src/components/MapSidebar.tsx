@@ -14,6 +14,8 @@ import { MapSettingsForm } from "./MapSettingsForm";
 import { PaletteManager } from "./PaletteManager";
 import { SvgShiftController } from "./SvgShiftController";
 
+import DeltaNavigator from "./DeltaNavigator";
+
 export const DEFAULT_LAYER_COLORS: Record<string, string> = {
   "1bat": "#FECC00",
   "2bat": "#834E98",
@@ -487,6 +489,11 @@ export function MapSidebar({
             })}
           </div>
         </CollapsibleSection>
+
+
+
+        <DeltaNavigator />
+
 
 
         <CollapsibleSection
