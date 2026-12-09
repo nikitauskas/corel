@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import structure from "./structure.json";
 import ObjectSearch from "./ObjectSearch.jsx";
 import { SYMBOL_SETS, findObject, getSymbolSet } from "./objects";
@@ -6,6 +6,7 @@ import {
   CONTEXTS,
   DEFAULT_SIDC,
   EMPTY_ENTITY,
+  POS,
   SIDC_LENGTH,
   cleanDigits,
   getSeg,
@@ -51,31 +52,19 @@ function formatDtg(local) {
   return `${d}${h}${mi}Z${MONTHS[+mo - 1]}${y.slice(2)}`;
 }
 
-/** Абревіатури SIDC: VV-C-A-SS-S-H-EE-EEEEEE-M1-M2 (довжина = кількість цифр) */
+/** Сегменти SIDC: VV-C-A-SS-S-H-EE-EEEEEE-M1-M2 */
 const SIDC_ABBR = [
-  { abbr: "VV", len: 2, hint: "Версія" },
-  { abbr: "C", len: 1, hint: "Контекст (реальність, навчання, моделювання)" },
-  { abbr: "A", len: 1, hint: "Ідентифікація (дружній, ворожий, нейтральний тощо)" },
-  { abbr: "SS", len: 2, hint: "Набір символів (повітря, суша, море…)" },
-  { abbr: "S", len: 1, hint: "Статус (присутній, пошкоджений, знищений)" },
-  { abbr: "H", len: 1, hint: "Штаб / тактична група / хибний індикатор" },
-  { abbr: "EE", len: 2, hint: "Ешелон / мобільність / буксирована антена" },
-  { abbr: "EEEEEE", len: 6, hint: "Код об'єкта (головний значок)" },
-  { abbr: "M1", len: 2, hint: "Модифікатор 1 (дрібний текст у значку, над значком)" },
-  { abbr: "M2", len: 2, hint: "Модифікатор 2 (дрібний текст у значку, під значком)" },
+  { abbr: "VV", key: "VERSION", len: 2, name: "Версія", hint: "Версія стандарту" },
+  { abbr: "C", key: "CTX", len: 1, name: "Контекст", hint: "Реальність, навчання, моделювання" },
+  { abbr: "A", key: "HO", len: 1, name: "Ідентифікація", hint: "Дружній, ворожий, нейтральний тощо" },
+  { abbr: "SS", key: "SS", len: 2, name: "Набір символів", hint: "Повітря, суша, море…" },
+  { abbr: "S", key: "ST", len: 1, name: "Статус", hint: "Присутній, пошкоджений, знищений" },
+  { abbr: "H", key: "HQ", len: 1, name: "Штаб / тактична група / хибний", hint: "Індикатор штабу, тактичної групи або хибної цілі" },
+  { abbr: "EE", key: "ADR", len: 2, name: "Ешелон", hint: "Ешелон / мобільність / буксирована антена" },
+  { abbr: "EEEEEE", key: "ENTITY", len: 6, name: "Код об'єкта", hint: "Головний значок" },
+  { abbr: "M1", key: "S1", len: 2, name: "Модифікатор 1", hint: "Дрібний текст у значку, над значком" },
+  { abbr: "M2", key: "S2", len: 2, name: "Модифікатор 2", hint: "Дрібний текст у значку, під значком" },
 ];
-
-/** "10031000001211000000" -> "10 0 3 10 0 0 00 121100 00 00" за групами SIDC_ABBR */
-function formatSidc(digits) {
-  const out = [];
-  let i = 0;
-  for (const { len } of SIDC_ABBR) {
-    if (i >= digits.length) break;
-    out.push(digits.slice(i, i + len));
-    i += len;
-  }
-  return out.join(" ");
-}
 
 /** Позначки полів форми: ключ сегмента -> абревіатура */
 const FIELD_TAGS = {
@@ -202,80 +191,125 @@ function Field({ field, value, onChange }) {
 
 /* ---------- попередній перегляд ---------- */
 
-/** Поле SIDC: можна вводити/вставляти 20 цифр — форма оновиться, щойно код повний */
+/**
+ * Редактор SIDC: 10 окремих полів без рамок, кожне під своєю абревіатурою.
+ * Поки сегмент неповний, зміни лишаються в чернетці й не ламають решту коду;
+ * повний сегмент застосовується одразу й переносить фокус на наступний.
+ */
 function SidcInput({ sidc, onChange }) {
-  const [draft, setDraft] = useState(null);
-  const digits = draft ?? sidc;
-  const text = formatSidc(digits);
-  const incomplete = draft !== null && draft.length < SIDC_LENGTH;
+  const [drafts, setDrafts] = useState({});
+  const refs = useRef([]);
 
-  const handle = (e) => {
-    const d = cleanDigits(e.target.value);
-    if (d.length === SIDC_LENGTH) {
-      setDraft(null);
-      onChange(d);
-    } else {
-      setDraft(d);
+  const setDraft = (key, v) =>
+    setDrafts((d) => {
+      const n = { ...d };
+      if (v === null) delete n[key];
+      else n[key] = v;
+      return n;
+    });
+
+  const focusSeg = (i) => {
+    const el = refs.current[i];
+    if (el) {
+      el.focus();
+      el.select();
     }
+  };
+
+  const handleChange = (i, e) => {
+    const { key, len } = SIDC_ABBR[i];
+    const d = e.target.value.replace(/\D/g, "").slice(0, len);
+    if (d.length === len) {
+      setDraft(key, null);
+      onChange(setSeg(sidc, key, d));
+      if (i < SIDC_ABBR.length - 1) focusSeg(i + 1);
+    } else {
+      setDraft(key, d);
+    }
+  };
+
+  const handleBlur = (i) => {
+    const { key, len } = SIDC_ABBR[i];
+    const d = drafts[key];
+    if (d) onChange(setSeg(sidc, key, d.padStart(len, "0")));
+    setDraft(key, null);
+  };
+
+  const handleKeyDown = (i, e) => {
+    const { key } = SIDC_ABBR[i];
+    const el = e.target;
+    if (e.key === "Backspace" && (drafts[key] === "" || el.value === "") && i > 0) {
+      e.preventDefault();
+      focusSeg(i - 1);
+    } else if (e.key === "ArrowLeft" && el.selectionStart === 0 && i > 0) {
+      e.preventDefault();
+      focusSeg(i - 1);
+    } else if (e.key === "ArrowRight" && el.selectionEnd === el.value.length && i < SIDC_ABBR.length - 1) {
+      e.preventDefault();
+      focusSeg(i + 1);
+    }
+  };
+
+  /* вставка: цифри заповнюють код починаючи з поточного сегмента (20 цифр — весь код) */
+  const handlePaste = (i, e) => {
+    const digits = cleanDigits(e.clipboardData.getData("text"));
+    if (!digits) return;
+    e.preventDefault();
+    const start = POS[SIDC_ABBR[i].key][0];
+    const next = (sidc.slice(0, start) + digits + sidc.slice(start + digits.length)).slice(0, SIDC_LENGTH);
+    setDrafts({});
+    onChange(next);
   };
 
   return (
     <div>
-      {/* абревіатури рівно над групами цифр (моноширинний шрифт, 1ch = 1 цифра) */}
-      <div
-        className="flex gap-[1ch] px-[calc(0.75rem+1px)] pb-1 font-mono text-sm leading-none text-stone-500"
-        aria-hidden="true"
-      >
+      <div className="flex justify-between gap-1 rounded-md border border-stone-300 bg-white px-1 py-1.5 font-mono">
         {SIDC_ABBR.map((p, i) => {
-          const pos =
-            i < 4 ? "left-0" : i > 6 ? "right-0" : "left-1/2 -translate-x-1/2";
+          const pos = i < 3 ? "left-0" : i > 6 ? "right-0" : "left-1/2 -translate-x-1/2";
           return (
-            <span
-              key={p.abbr}
-              style={{ width: `${p.len}ch` }}
-              className="group relative shrink-0 cursor-help overflow-visible text-center"
-            >
-              <span className="inline-block whitespace-nowrap border-b border-dotted border-stone-400 group-hover:text-moss-700">
-                {p.abbr}
+            <div key={p.key} className="flex flex-col items-center">
+              <span className="group relative cursor-help text-[11px] leading-none text-stone-500">
+                <span className="border-b border-dotted border-stone-400 group-hover:text-moss-700">{p.abbr}</span>
+                <span
+                  role="tooltip"
+                  className={
+                    "pointer-events-none absolute bottom-full z-20 mb-1.5 hidden w-max max-w-[220px] " +
+                    "rounded bg-stone-800 px-2 py-1 text-left font-sans text-xs leading-snug text-white " +
+                    "shadow-lg group-hover:block " +
+                    pos
+                  }
+                >
+                  <span className="block font-semibold">{p.name}</span>
+                  <span className="block text-stone-300">{p.hint}</span>
+                </span>
               </span>
-              <span
-                role="tooltip"
+              <input
+                ref={(el) => (refs.current[i] = el)}
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                spellCheck={false}
+                aria-label={`${p.abbr} — ${p.name}`}
+                value={drafts[p.key] ?? getSeg(sidc, p.key)}
+                style={{ width: `calc(${p.len}ch + 0.6rem)` }}
                 className={
-                  "pointer-events-none absolute bottom-full z-10 mb-1 hidden w-max max-w-[220px] " +
-                  "whitespace-normal rounded bg-stone-800 px-2 py-1 text-left font-sans text-xs " +
-                  "leading-snug text-white shadow-lg group-hover:block " +
-                  pos
+                  "mt-1 rounded border border-transparent bg-transparent px-0 py-0.5 text-center text-sm " +
+                  "text-stone-900 hover:border-stone-300 focus:border-moss-600 focus:bg-moss-50 " +
+                  "focus:outline-none focus:ring-2 focus:ring-moss-600/25 " +
+                  (drafts[p.key] !== undefined ? "bg-amber-50" : "")
                 }
-              >
-                <span className="font-mono font-semibold">{p.abbr}</span> — {p.hint}
-              </span>
-            </span>
+                onFocus={(e) => e.target.select()}
+                onChange={(e) => handleChange(i, e)}
+                onBlur={() => handleBlur(i)}
+                onKeyDown={(e) => handleKeyDown(i, e)}
+                onPaste={(e) => handlePaste(i, e)}
+              />
+            </div>
           );
         })}
       </div>
-      <input
-        type="text"
-        inputMode="numeric"
-        autoComplete="off"
-        spellCheck={false}
-        aria-label="SIDC"
-        aria-invalid={incomplete}
-        aria-describedby="sidc-hint"
-        value={text}
-        onChange={handle}
-        onBlur={() => setDraft(null)}
-        className={
-          "w-full rounded-md border bg-white px-3 py-2 font-mono text-sm text-stone-900 " +
-          "focus:outline-none focus:ring-2 " +
-          (incomplete
-            ? "border-amber-500 focus:border-amber-500 focus:ring-amber-500/25"
-            : "border-stone-300 focus:border-moss-600 focus:ring-moss-600/25")
-        }
-      />
-      <p id="sidc-hint" className={"mt-1 text-xs " + (incomplete ? "text-amber-700" : "text-stone-500")}>
-        {incomplete
-          ? `Введено ${digits.length} із ${SIDC_LENGTH} цифр — форма оновиться, коли код буде повним`
-          : "Можна ввести або вставити 20 цифр — поля нижче оновляться"}
+      <p className="mt-1 text-xs text-stone-500">
+        Редагуйте по сегментах або вставте 20 цифр — поля ліворуч оновляться
       </p>
     </div>
   );
@@ -295,7 +329,7 @@ function Preview({ svg, sidc, filled, onSidcChange, onReset }) {
   };
 
   return (
-    <aside className="lg:sticky lg:top-6 lg:self-start">
+    <aside className="md:sticky md:top-6 md:self-start">
       <div className="rounded-xl border border-stone-300 bg-white p-5">
         <div className="flex aspect-square items-center justify-center overflow-hidden rounded-lg border border-dashed border-stone-300 bg-moss-50">
           {svg ? (
@@ -426,10 +460,10 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-stone-100 font-sans text-stone-900">
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
         <h1 className="text-2xl font-semibold tracking-tight">Конструктор тактичного знака</h1>
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="mt-6 grid gap-6 md:grid-cols-[minmax(0,1fr)_400px]">
           <form
             onSubmit={(e) => e.preventDefault()}
             className="space-y-4 rounded-xl border border-stone-300 bg-white p-5"
