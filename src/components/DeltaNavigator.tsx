@@ -170,47 +170,54 @@ export default function DeltaNavigator({
     [tokens]
   );
 
-  const visibleNodes = useMemo<Set<TreeNode> | null>(() => {
-    if (!allowedSidcKeys) return null;
-    const set = new Set<TreeNode>();
-    function markVisible(node: TreeNode): boolean {
-      let ok = Boolean(node.sidc && allowedSidcKeys!.has(getSidcMatchKey(node.sidc)));
-      if (node.children) {
-        for (const child of node.children) {
-          if (markVisible(child)) ok = true;
-        }
-      }
-      if (ok) set.add(node);
-      return ok;
-    }
-    markVisible(root);
-    return set;
-  }, [allowedSidcKeys]);
-
   useEffect(() => {
-    if (visibleNodes && cur !== root && !visibleNodes.has(cur)) {
+    if (allowedSidcKeys && cur !== root) {
       setCur(root);
     }
-  }, [visibleNodes, cur]);
+  }, [allowedSidcKeys, cur]);
 
   const items = useMemo<TreeNode[]>(() => {
+    if (allowedSidcKeys) {
+      const matching = all.filter(
+        (n) => n.sidc && allowedSidcKeys.has(getSidcMatchKey(n.sidc)),
+      );
+      if (!tokens.length) {
+        return [...matching].sort(byUa);
+      }
+      const first = tokens[0];
+      const rank = (n: TreeNode) =>
+        low(n.name_ua).startsWith(first) || low(n.name_en).startsWith(first)
+          ? 0
+          : 1;
+      return matching
+        .filter((n) => tokens.every((t) => n._hay.includes(t)))
+        .map((n, i): [TreeNode, number] => [n, i])
+        .sort(
+          (a, b) =>
+            rank(a[0]) - rank(b[0]) ||
+            a[0]._depth - b[0]._depth ||
+            a[1] - b[1],
+        )
+        .map((x) => x[0]);
+    }
+
     if (!tokens.length) {
-      const children = cur.children || [];
-      return visibleNodes ? children.filter((n) => visibleNodes.has(n)) : children;
+      return cur.children || [];
     }
     const first = tokens[0];
-    const rank = (n: TreeNode) => (low(n.name_ua).startsWith(first) || low(n.name_en).startsWith(first) ? 0 : 1);
+    const rank = (n: TreeNode) =>
+      low(n.name_ua).startsWith(first) || low(n.name_en).startsWith(first)
+        ? 0
+        : 1;
     return all
-      .filter(
-        (n) =>
-          (!allowedSidcKeys ||
-            (n.sidc && allowedSidcKeys.has(getSidcMatchKey(n.sidc)))) &&
-          tokens.every((t) => n._hay.includes(t)),
-      )
+      .filter((n) => tokens.every((t) => n._hay.includes(t)))
       .map((n, i): [TreeNode, number] => [n, i])
-      .sort((a, b) => rank(a[0]) - rank(b[0]) || a[0]._depth - b[0]._depth || a[1] - b[1])
+      .sort(
+        (a, b) =>
+          rank(a[0]) - rank(b[0]) || a[0]._depth - b[0]._depth || a[1] - b[1],
+      )
       .map((x) => x[0]);
-  }, [tokens, cur, visibleNodes, allowedSidcKeys]);
+  }, [tokens, cur, allowedSidcKeys]);
   const shown = items.slice(0, LIMIT);
 
   useEffect(() => {
@@ -258,7 +265,7 @@ export default function DeltaNavigator({
     else if (e.key === 'Escape') { e.preventDefault(); if (q) setQ(''); else up(); }
     else if (e.key === 'Backspace' && !q) { e.preventDefault(); up(); }
     else if (e.key === 'ArrowLeft' && !q) { e.preventDefault(); up(); }
-    else if (e.key === 'ArrowRight' && e.currentTarget.selectionStart === q.length && n && n.children) { e.preventDefault(); go(n); }
+    else if (e.key === 'ArrowRight' && !allowedSidcKeys && e.currentTarget.selectionStart === q.length && n && n.children) { e.preventDefault(); go(n); }
   };
 
   const crumbs: TreeNode[] = [];
@@ -334,7 +341,7 @@ export default function DeltaNavigator({
                     {n.sidc ? renderSidcIcon(n.sidc) : <Icon d={FOLDER} className="w-5 h-5" />}
                   </div>
                   <div className="min-w-0 flex-1">
-                    {tokens.length > 0 && n._parent !== root && (
+                    {(tokens.length > 0 || Boolean(allowedSidcKeys)) && n._parent !== root && (
                       <div className="text-[11px] text-[#7a8090] group-hover:text-[#dbe4fb] truncate">{n._pu.slice(0, -1).join(' › ')}</div>
                     )}
                     <div className="text-[#d0d3da] group-hover:text-white truncate"><Hl text={n.name_ua} re={re} /></div>
@@ -344,7 +351,7 @@ export default function DeltaNavigator({
                     <span title={n.delta_geometry} className="hidden sm:inline shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-[#3b4252] text-[#aab0bd]">{n.geojson_geometry}</span>
                   )}
                 </div>
-                {kids > 0 && (
+                {kids > 0 && !allowedSidcKeys && (
                   <button
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={(e) => { e.stopPropagation(); go(n); }}
