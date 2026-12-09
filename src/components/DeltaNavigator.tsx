@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import deltaJson from './delta_objects_tree.json';
 import { renderMilSymPreviewToSvg } from '../lib/scid-delta-symbols-min.js';
+import { getSidcMatchKey } from '../lib/sidc';
 
 /* ---------- types ---------- */
 /** Node as stored in delta_objects_tree.json */
@@ -32,6 +33,8 @@ export interface DeltaNavigatorProps {
   autoFocus?: boolean;
   /** Optional wrapper className */
   className?: string;
+  /** Optional set of canonical SIDC match keys to restrict visible elements */
+  allowedSidcKeys?: Set<string>;
 }
 
 const low = (s?: string): string => (s || '').toLowerCase();
@@ -133,6 +136,7 @@ export default function DeltaNavigator({
   onSelect,
   autoFocus = true,
   className,
+  allowedSidcKeys,
 }: DeltaNavigatorProps) {
   const [cur, setCur] = useState<TreeNode>(root);
   const [q, setQ] = useState('');
@@ -166,16 +170,47 @@ export default function DeltaNavigator({
     [tokens]
   );
 
+  const visibleNodes = useMemo<Set<TreeNode> | null>(() => {
+    if (!allowedSidcKeys) return null;
+    const set = new Set<TreeNode>();
+    function markVisible(node: TreeNode): boolean {
+      let ok = Boolean(node.sidc && allowedSidcKeys!.has(getSidcMatchKey(node.sidc)));
+      if (node.children) {
+        for (const child of node.children) {
+          if (markVisible(child)) ok = true;
+        }
+      }
+      if (ok) set.add(node);
+      return ok;
+    }
+    markVisible(root);
+    return set;
+  }, [allowedSidcKeys]);
+
+  useEffect(() => {
+    if (visibleNodes && cur !== root && !visibleNodes.has(cur)) {
+      setCur(root);
+    }
+  }, [visibleNodes, cur]);
+
   const items = useMemo<TreeNode[]>(() => {
-    if (!tokens.length) return cur.children || [];
+    if (!tokens.length) {
+      const children = cur.children || [];
+      return visibleNodes ? children.filter((n) => visibleNodes.has(n)) : children;
+    }
     const first = tokens[0];
     const rank = (n: TreeNode) => (low(n.name_ua).startsWith(first) || low(n.name_en).startsWith(first) ? 0 : 1);
     return all
-      .filter((n) => tokens.every((t) => n._hay.includes(t)))
+      .filter(
+        (n) =>
+          (!allowedSidcKeys ||
+            (n.sidc && allowedSidcKeys.has(getSidcMatchKey(n.sidc)))) &&
+          tokens.every((t) => n._hay.includes(t)),
+      )
       .map((n, i): [TreeNode, number] => [n, i])
       .sort((a, b) => rank(a[0]) - rank(b[0]) || a[0]._depth - b[0]._depth || a[1] - b[1])
       .map((x) => x[0]);
-  }, [tokens, cur]);
+  }, [tokens, cur, visibleNodes, allowedSidcKeys]);
   const shown = items.slice(0, LIMIT);
 
   useEffect(() => {

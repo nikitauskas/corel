@@ -1037,6 +1037,7 @@ export function MapSidebar({
               ? elementReplacements[replacementModalIdx]
               : null
           }
+          csvSidcs={result?.stats.csvSidcs}
           onSave={(pair) => {
             if (replacementModalIdx >= 0) {
               onElementReplacementsChange(

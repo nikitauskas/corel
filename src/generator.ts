@@ -13,6 +13,11 @@ import {
 import { buildMapObjects } from "./lib/map-objects";
 import { renderElementsSVG } from "./lib/render-objects-svg";
 import { resolveOverlappingRenderPoints } from "./lib/resolve-overlaps";
+import {
+  applySidcReplacement,
+  buildSidcReplacementMap,
+  getSidcMatchKey,
+} from "./lib/sidc";
 import { buildFinalSvg } from "./lib/svg";
 
 export const STARTING_MGRS_TL = "37UBP9708043769"; // '37UCP6621499963';
@@ -60,6 +65,7 @@ export interface GenerateResult {
     overlayNames: string[];
     usedIcons: string[];
     missedIcons: string[];
+    csvSidcs: string[];
   };
 }
 
@@ -74,6 +80,7 @@ export async function generateSVGFromCSV(
   onProgress?: OnProgressCallback,
   signal?: AbortSignal,
   barsDamageRepresentation = false,
+  elementReplacements: [string, string][] = [],
 ): Promise<GenerateResult> {
   const TOTAL_STEPS = 5;
   const report = (
@@ -104,6 +111,26 @@ export async function generateSVGFromCSV(
     signal,
     barsDamageRepresentation,
   );
+
+  // Capture original CSV SIDCs before applying replacements
+  const csvSidcs = Array.from(
+    new Set(
+      csvData.map((r) => r["app6d sidc"]?.trim() || "").filter(Boolean),
+    ),
+  );
+
+  // Apply element SIDC replacements while preserving wildcard fields (friend/enemy, status, HQ, amplifier)
+  if (elementReplacements.length > 0) {
+    const replacementMap = buildSidcReplacementMap(elementReplacements);
+    for (const row of csvData) {
+      const sidc = row["app6d sidc"]?.trim();
+      if (!sidc) continue;
+      const replTemplate = replacementMap.get(getSidcMatchKey(sidc));
+      if (replTemplate) {
+        row["app6d sidc"] = applySidcReplacement(sidc, replTemplate);
+      }
+    }
+  }
 
   // 2/5. Load icon defs from unique SIDCs in CSV
   report(2, "Generating symbol icons", 15, 45, 0);
@@ -227,6 +254,7 @@ export async function generateSVGFromCSV(
       overlayNames,
       usedIcons: Array.from(usedIcons),
       missedIcons: Array.from(missedIcons),
+      csvSidcs,
     },
   };
 }

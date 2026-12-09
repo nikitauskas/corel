@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { getSidcMatchKey } from "../lib/sidc";
 import DeltaNavigator, {
   findNodeBySidc,
   sidcPlaceholder,
@@ -29,6 +30,7 @@ interface SymbolPickerColumnProps {
   label: string;
   sidc: string | null;
   autoFocus?: boolean;
+  allowedSidcKeys?: Set<string>;
   onSelect: (sidc: string) => void;
   onClear: () => void;
 }
@@ -37,6 +39,7 @@ function SymbolPickerColumn({
   label,
   sidc,
   autoFocus = false,
+  allowedSidcKeys,
   onSelect,
   onClear,
 }: SymbolPickerColumnProps) {
@@ -79,6 +82,7 @@ function SymbolPickerColumn({
         <div className="flex-1 min-h-0">
           <DeltaNavigator
             autoFocus={autoFocus}
+            allowedSidcKeys={allowedSidcKeys}
             onSelect={(selectedNode) => {
               if (selectedNode.sidc) {
                 onSelect(selectedNode.sidc);
@@ -94,12 +98,14 @@ function SymbolPickerColumn({
 
 interface ElementReplacementModalProps {
   initialPair?: [string, string] | null;
+  csvSidcs?: string[];
   onSave: (pair: [string, string]) => void;
   onClose: () => void;
 }
 
 export function ElementReplacementModal({
   initialPair,
+  csvSidcs,
   onSave,
   onClose,
 }: ElementReplacementModalProps) {
@@ -109,6 +115,12 @@ export function ElementReplacementModal({
   const [replacementSidc, setReplacementSidc] = useState<string | null>(
     initialPair?.[1] ?? null,
   );
+  const [showOnlyCsvSymbols, setShowOnlyCsvSymbols] = useState(false);
+
+  const allowedSidcKeys = useMemo(() => {
+    if (!showOnlyCsvSymbols) return undefined;
+    return new Set((csvSidcs ?? []).map(getSidcMatchKey));
+  }, [showOnlyCsvSymbols, csvSidcs]);
 
   const isEditing = Boolean(initialPair);
   const canSave = Boolean(originalSidc && replacementSidc);
@@ -149,6 +161,7 @@ export function ElementReplacementModal({
             label="Original Symbol"
             sidc={originalSidc}
             autoFocus={!isEditing}
+            allowedSidcKeys={allowedSidcKeys}
             onSelect={setOriginalSidc}
             onClear={() => setOriginalSidc(null)}
           />
@@ -178,22 +191,34 @@ export function ElementReplacementModal({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-2.5 px-5 py-3.5 border-t border-gray-800 bg-gray-900/95 shrink-0">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 text-xs font-medium rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-700 transition-colors cursor-pointer"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            disabled={!canSave}
-            onClick={handleSave}
-            className="px-4 py-2 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-500 disabled:bg-gray-800 disabled:text-gray-500 disabled:cursor-not-allowed text-white transition-colors cursor-pointer"
-          >
-            {isEditing ? "Save replacement" : "Add replacement"}
-          </button>
+        <div className="flex items-center justify-between gap-4 px-5 py-3.5 border-t border-gray-800 bg-gray-900/95 shrink-0">
+          <label className="flex items-center gap-2 text-xs text-gray-300 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={showOnlyCsvSymbols}
+              onChange={(e) => setShowOnlyCsvSymbols(e.target.checked)}
+              className="w-4 h-4 accent-blue-500 cursor-pointer"
+            />
+            <span>Show only existing in CSV symbols to replace</span>
+          </label>
+
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-xs font-medium rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-700 transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={!canSave}
+              onClick={handleSave}
+              className="px-4 py-2 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-500 disabled:bg-gray-800 disabled:text-gray-500 disabled:cursor-not-allowed text-white transition-colors cursor-pointer"
+            >
+              {isEditing ? "Save replacement" : "Add replacement"}
+            </button>
+          </div>
         </div>
       </div>
     </div>

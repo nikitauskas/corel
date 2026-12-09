@@ -326,6 +326,7 @@ export default function App() {
       colorsVal: Record<string, string>,
       lineOverridesVal: LineOverrides,
       barsDamageVal = false,
+      replacementsVal: [string, string][] = [],
     ) => {
       abortControllerRef.current?.abort();
       const controller = new AbortController();
@@ -373,6 +374,7 @@ export default function App() {
           },
           controller.signal,
           barsDamageVal,
+          replacementsVal,
         );
         if (!controller.signal.aborted) {
           setState({ status: "done", result });
@@ -402,6 +404,7 @@ export default function App() {
           layerColors,
           lineOverrides,
           barsDamageRepresentation,
+          elementReplacements,
         );
       } catch (err) {
         setState({ status: "error", message: String(err) });
@@ -416,6 +419,7 @@ export default function App() {
       layerColors,
       lineOverrides,
       barsDamageRepresentation,
+      elementReplacements,
     ],
   );
 
@@ -450,6 +454,7 @@ export default function App() {
         layerColors,
         lineOverrides,
         barsDamageRepresentation,
+        elementReplacements,
       );
     }
   };
@@ -472,6 +477,7 @@ export default function App() {
         layerColors,
         lineOverrides,
         barsDamageRepresentation,
+        elementReplacements,
       );
     }
   };
@@ -494,6 +500,7 @@ export default function App() {
         layerColors,
         lineOverrides,
         barsDamageRepresentation,
+        elementReplacements,
       );
     }
   };
@@ -516,6 +523,7 @@ export default function App() {
         layerColors,
         lineOverrides,
         barsDamageRepresentation,
+        elementReplacements,
       );
     }
   };
@@ -542,6 +550,7 @@ export default function App() {
         updatedColors,
         lineOverrides,
         barsDamageRepresentation,
+        elementReplacements,
       );
     }
   };
@@ -573,6 +582,7 @@ export default function App() {
         layerColors,
         updated,
         barsDamageRepresentation,
+        elementReplacements,
       );
     }
   };
@@ -604,6 +614,7 @@ export default function App() {
         layerColors,
         updated,
         barsDamageRepresentation,
+        elementReplacements,
       );
     }
   };
@@ -635,6 +646,7 @@ export default function App() {
         layerColors,
         updated,
         barsDamageRepresentation,
+        elementReplacements,
       );
     }
   };
@@ -666,6 +678,7 @@ export default function App() {
         layerColors,
         updated,
         barsDamageRepresentation,
+        elementReplacements,
       );
     }
   };
@@ -691,12 +704,14 @@ export default function App() {
         layerColors,
         lineOverrides,
         checked,
+        elementReplacements,
       );
     }
   };
 
   const handleElementReplacementsChange = (next: [string, string][]) => {
     setElementReplacements(next);
+    refreshTimestamp();
     try {
       localStorage.setItem(
         STORAGE_KEYS.ELEMENT_REPLACEMENTS,
@@ -704,6 +719,19 @@ export default function App() {
       );
     } catch (e) {
       console.error("Failed to save delta2corel_ElementReplacements", e);
+    }
+    if (csvContent) {
+      generateMap(
+        csvContent,
+        mgrsTL,
+        scale,
+        width,
+        height,
+        layerColors,
+        lineOverrides,
+        barsDamageRepresentation,
+        next,
+      );
     }
   };
 
