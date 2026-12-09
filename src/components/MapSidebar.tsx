@@ -14,7 +14,11 @@ import { MapSettingsForm } from "./MapSettingsForm";
 import { PaletteManager } from "./PaletteManager";
 import { SvgShiftController } from "./SvgShiftController";
 
-import DeltaNavigator from "./DeltaNavigator";
+import { findNodeBySidc, sidcPlaceholder } from "./DeltaNavigator";
+import {
+  ArrowRightIcon,
+  ElementReplacementModal,
+} from "./ElementReplacementModal";
 
 export const DEFAULT_LAYER_COLORS: Record<string, string> = {
   "1bat": "#FECC00",
@@ -181,6 +185,9 @@ interface MapSidebarProps {
   /** Whether to show APP-6D SIDC bars for damage instead of slash/X overlay */
   barsDamageRepresentation: boolean;
   onBarsDamageRepresentationChange: (checked: boolean) => void;
+  /** Array of [originalSidc, replacementSidc] pairs */
+  elementReplacements: [string, string][];
+  onElementReplacementsChange: (next: [string, string][]) => void;
 }
 
 function OpacityControl({
@@ -268,18 +275,27 @@ export function MapSidebar({
   onBgColorChange,
   barsDamageRepresentation,
   onBarsDamageRepresentationChange,
+  elementReplacements,
+  onElementReplacementsChange,
 }: MapSidebarProps) {
   const isReady = status === "done" || (status === "loading" && result);
   const [popupId, setPopupId] = useState<number>(0);
+  // null = closed, -1 = adding new, >= 0 = editing index
+  const [replacementModalIdx, setReplacementModalIdx] = useState<number | null>(
+    null,
+  );
 
   useEffect(() => {
-    if (popupId === 0) return;
+    if (popupId === 0 && replacementModalIdx === null) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setPopupId(0);
+      if (e.key === "Escape") {
+        setPopupId(0);
+        setReplacementModalIdx(null);
+      }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [popupId]);
+  }, [popupId, replacementModalIdx]);
 
   return (
     <div className="absolute top-0 left-0 h-full w-96 bg-gray-900 border-r border-gray-800 z-30 shadow-2xl flex flex-col">
@@ -492,7 +508,103 @@ export function MapSidebar({
 
 
 
-        <DeltaNavigator />
+        <CollapsibleSection
+          storageKey="element-replacement"
+          title={`Element Replacement (${elementReplacements.length})`}
+          summary={
+            elementReplacements.length > 0
+              ? `${elementReplacements.length} rule${elementReplacements.length === 1 ? "" : "s"}`
+              : "None"
+          }
+        >
+          <div className="space-y-2">
+            {elementReplacements.length > 0 && (
+              <div className="bg-gray-800/40 border border-gray-700/50 rounded-lg overflow-hidden">
+                <div className="grid grid-cols-[1fr_20px_1fr] gap-2 px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-gray-400 border-b border-gray-700/50 bg-gray-800/60">
+                  <span>Original</span>
+                  <span />
+                  <span>Replacement</span>
+                </div>
+                <div className="divide-y divide-gray-800/80">
+                  {elementReplacements.map(([origSidc, replSidc], idx) => {
+                    const origNode = findNodeBySidc(origSidc);
+                    const replNode = findNodeBySidc(replSidc);
+                    const origTitle = origNode?.name_ua || origSidc;
+                    const replTitle = replNode?.name_ua || replSidc;
+
+                    return (
+                      <div
+                        key={`${origSidc}-${replSidc}-${idx}`}
+                        className="group relative grid grid-cols-[1fr_20px_1fr] items-center gap-2 px-2.5 py-2 hover:bg-gray-800/60 transition-colors"
+                      >
+                        {/* Original */}
+                        <div className="flex flex-col items-center text-center min-w-0">
+                          <div className="w-7 h-7 flex items-center justify-center [&_svg]:w-full [&_svg]:h-full shrink-0">
+                            {sidcPlaceholder(origSidc)}
+                          </div>
+                          <span
+                            title={origTitle}
+                            className="text-[11px] text-gray-200 truncate w-full mt-1"
+                          >
+                            {origTitle}
+                          </span>
+                        </div>
+
+                        {/* Arrow */}
+                        <div className="flex items-center justify-center">
+                          <ArrowRightIcon className="w-4 h-4 text-gray-500" />
+                        </div>
+
+                        {/* Replacement */}
+                        <div className="flex flex-col items-center text-center min-w-0">
+                          <div className="w-7 h-7 flex items-center justify-center [&_svg]:w-full [&_svg]:h-full shrink-0">
+                            {sidcPlaceholder(replSidc)}
+                          </div>
+                          <span
+                            title={replTitle}
+                            className="text-[11px] text-gray-200 truncate w-full mt-1"
+                          >
+                            {replTitle}
+                          </span>
+                        </div>
+
+                        {/* Hover actions */}
+                        <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-gray-900/95 border border-gray-700 rounded-md px-1 py-0.5 shadow-lg">
+                          <button
+                            type="button"
+                            onClick={() => setReplacementModalIdx(idx)}
+                            className="px-1.5 py-0.5 text-[11px] font-medium text-blue-400 hover:text-blue-300 hover:bg-gray-800 rounded cursor-pointer"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onElementReplacementsChange(
+                                elementReplacements.filter((_, i) => i !== idx),
+                              )
+                            }
+                            className="px-1.5 py-0.5 text-[11px] font-medium text-red-400 hover:text-red-300 hover:bg-gray-800 rounded cursor-pointer"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setReplacementModalIdx(-1)}
+              className="w-full py-2 px-3 rounded-lg bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 text-xs font-semibold transition-colors cursor-pointer"
+            >
+              + Add replacement
+            </button>
+          </div>
+        </CollapsibleSection>
 
 
 
@@ -916,6 +1028,29 @@ export function MapSidebar({
             </div>
           </div>
         </div>
+      )}
+
+      {replacementModalIdx !== null && (
+        <ElementReplacementModal
+          initialPair={
+            replacementModalIdx >= 0
+              ? elementReplacements[replacementModalIdx]
+              : null
+          }
+          onSave={(pair) => {
+            if (replacementModalIdx >= 0) {
+              onElementReplacementsChange(
+                elementReplacements.map((item, i) =>
+                  i === replacementModalIdx ? pair : item,
+                ),
+              );
+            } else {
+              onElementReplacementsChange([...elementReplacements, pair]);
+            }
+            setReplacementModalIdx(null);
+          }}
+          onClose={() => setReplacementModalIdx(null)}
+        />
       )}
     </div>
   );

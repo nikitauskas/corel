@@ -40,6 +40,7 @@ const STORAGE_KEYS = {
   SHIFT_ENABLED: "delta2corel_ShiftEnabled",
   ROTATION: "delta2corel_Rotation",
   BARS_DAMAGE_REPRESENTATION: "delta2corel_BarsDamageRepresentation",
+  ELEMENT_REPLACEMENTS: "delta2corel_ElementReplacements",
 } as const;
 
 // Constants and Dropdown moved to MapSidebar.tsx and CustomColorDropdown.tsx
@@ -209,6 +210,30 @@ function getInitialBarsDamageRepresentation(): boolean {
   return false;
 }
 
+function getInitialElementReplacements(): [string, string][] {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEYS.ELEMENT_REPLACEMENTS);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) {
+        return parsed.filter(
+          (pair): pair is [string, string] =>
+            Array.isArray(pair) &&
+            pair.length === 2 &&
+            typeof pair[0] === "string" &&
+            typeof pair[1] === "string",
+        );
+      }
+    }
+  } catch (e) {
+    console.error(
+      "Failed to read delta2corel_ElementReplacements from localStorage",
+      e,
+    );
+  }
+  return [];
+}
+
 export default function App() {
   const [state, setState] = useState<State>({ status: "idle" });
   const [mgrsTL, setMgrsTL] = useState<string>(getInitialMgrs);
@@ -231,6 +256,9 @@ export default function App() {
   );
   const [barsDamageRepresentation, setBarsDamageRepresentation] =
     useState<boolean>(getInitialBarsDamageRepresentation);
+  const [elementReplacements, setElementReplacements] = useState<
+    [string, string][]
+  >(getInitialElementReplacements);
   const [palette, setPalette] = useState<PaletteColor[]>(loadPalette);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [basemapId, setBasemapId] = useState(1);
@@ -667,6 +695,18 @@ export default function App() {
     }
   };
 
+  const handleElementReplacementsChange = (next: [string, string][]) => {
+    setElementReplacements(next);
+    try {
+      localStorage.setItem(
+        STORAGE_KEYS.ELEMENT_REPLACEMENTS,
+        JSON.stringify(next),
+      );
+    } catch (e) {
+      console.error("Failed to save delta2corel_ElementReplacements", e);
+    }
+  };
+
   // ---- Palette management ----
   const updatePalette = (next: PaletteColor[]) => {
     setPalette(next);
@@ -850,6 +890,8 @@ export default function App() {
             onBarsDamageRepresentationChange={
               handleBarsDamageRepresentationChange
             }
+            elementReplacements={elementReplacements}
+            onElementReplacementsChange={handleElementReplacementsChange}
           />
         )}
 

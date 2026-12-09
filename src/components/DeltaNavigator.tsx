@@ -26,6 +26,12 @@ export interface TreeNode extends Omit<RawNode, 'children'> {
 export interface DeltaNavigatorProps {
   /** Receives a SIDC, returns the icon to render next to the element */
   renderSidcIcon?: (sidc: string) => React.ReactNode;
+  /** Called when a node with a SIDC is selected */
+  onSelect?: (node: TreeNode) => void;
+  /** Whether to auto-focus the search input when visible (default true) */
+  autoFocus?: boolean;
+  /** Optional wrapper className */
+  className?: string;
 }
 
 const low = (s?: string): string => (s || '').toLowerCase();
@@ -69,7 +75,11 @@ export function sidcPlaceholder(sidc: string): React.ReactNode {
 }
 
 /* ---------- data ---------- */
-function buildIndex(data: RawNode[]): { root: TreeNode; all: TreeNode[] } {
+function buildIndex(data: RawNode[]): {
+  root: TreeNode;
+  all: TreeNode[];
+  bySidc: Map<string, TreeNode>;
+} {
   const root: TreeNode = {
     name_ua: 'Усі об’єкти',
     name_en: 'All objects',
@@ -81,6 +91,7 @@ function buildIndex(data: RawNode[]): { root: TreeNode; all: TreeNode[] } {
     _hay: '',
   };
   const all: TreeNode[] = [];
+  const bySidc = new Map<string, TreeNode>();
   (function walk(list: TreeNode[], parent: TreeNode, depth: number) {
     list.sort(byUa); // sort every level of the tree
     for (const n of list) {
@@ -90,10 +101,13 @@ function buildIndex(data: RawNode[]): { root: TreeNode; all: TreeNode[] } {
       n._pu = [...parent._pu, n.name_ua];
       n._hay = low(n.name_ua) + '\n' + low(n.name_en);
       all.push(n);
+      if (n.sidc && !bySidc.has(n.sidc)) {
+        bySidc.set(n.sidc, n);
+      }
       if (n.children) walk(n.children, n, depth + 1);
     }
   })(root.children as TreeNode[], root, 1);
-  return { root, all };
+  return { root, all, bySidc };
 }
 
 function Hl({ text, re }: { text?: string; re: RegExp | null }) {
@@ -107,10 +121,19 @@ function Hl({ text, re }: { text?: string; re: RegExp | null }) {
   );
 }
 
-const { root, all } = buildIndex(deltaJson as RawNode[]);
+const { root, all, bySidc } = buildIndex(deltaJson as RawNode[]);
+
+export function findNodeBySidc(sidc: string): TreeNode | undefined {
+  return bySidc.get(sidc);
+}
 
 /* ---------- component ---------- */
-export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }: DeltaNavigatorProps) {
+export default function DeltaNavigator({
+  renderSidcIcon = sidcPlaceholder,
+  onSelect,
+  autoFocus = true,
+  className,
+}: DeltaNavigatorProps) {
   const [cur, setCur] = useState<TreeNode>(root);
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
@@ -124,6 +147,7 @@ export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }: Del
 
   // focus the search input as soon as the component becomes visible
   useEffect(() => {
+    if (!autoFocus) return;
     const el = rootRef.current;
     if (!el) return;
     const io = new IntersectionObserver(([e]) => {
@@ -131,7 +155,7 @@ export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }: Del
     });
     io.observe(el);
     return () => io.disconnect();
-  }, []);
+  }, [autoFocus]);
 
   const tokens = useMemo(() => low(q).split(/\s+/).filter(Boolean), [q]);
   const re = useMemo(
@@ -184,8 +208,10 @@ export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }: Del
     go(cur._parent);
   };
   const open = (n: TreeNode) => {
-    if (n.sidc) alert(n.sidc);
-    else if (n.children && n.children.length) go(n);
+    if (n.sidc) {
+      if (onSelect) onSelect(n);
+      else alert(n.sidc);
+    } else if (n.children && n.children.length) go(n);
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -204,10 +230,16 @@ export default function DeltaNavigator({ renderSidcIcon = sidcPlaceholder }: Del
   for (let c: TreeNode | null = cur; c; c = c._parent) crumbs.unshift(c);
 
   return (
-    <div ref={rootRef} className="h-full max-w-3xl mx-auto p-3 sm:p-6 flex flex-col gap-3 text-[#d0d3da]">
+    <div
+      ref={rootRef}
+      className={
+        className ??
+        'h-full max-w-3xl mx-auto p-3 sm:p-6 flex flex-col gap-3 text-[#d0d3da]'
+      }
+    >
       <input
         ref={inputRef}
-        autoFocus
+        autoFocus={autoFocus}
         value={q}
         onChange={(e) => setQ(e.target.value)}
         onKeyDown={onKeyDown}
