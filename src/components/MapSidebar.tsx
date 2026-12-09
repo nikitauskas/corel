@@ -140,6 +140,7 @@ interface MapSidebarProps {
   status: string;
   result?: GenerateResult;
   csvFilename: string | null;
+  csvSidcs?: string[];
   mgrsTL: string;
   scale: number;
   width: string;
@@ -237,6 +238,7 @@ export function MapSidebar({
   status,
   result,
   csvFilename,
+  csvSidcs,
   mgrsTL,
   scale,
   width,
@@ -1037,7 +1039,7 @@ export function MapSidebar({
               ? elementReplacements[replacementModalIdx]
               : null
           }
-          csvSidcs={result?.stats.csvSidcs}
+          csvSidcs={csvSidcs ?? result?.stats.csvSidcs}
           onSave={(pair) => {
             if (replacementModalIdx >= 0) {
               onElementReplacementsChange(

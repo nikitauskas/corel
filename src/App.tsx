@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDropzone } from "react-dropzone";
 import { MapSettingsForm } from "./components/MapSettingsForm";
 import { DEFAULT_LAYER_COLORS, MapSidebar } from "./components/MapSidebar";
@@ -259,6 +259,19 @@ export default function App() {
   const [elementReplacements, setElementReplacements] = useState<
     [string, string][]
   >(getInitialElementReplacements);
+
+  const csvSidcs = useMemo(() => {
+    const fromStats =
+      state.status === "done"
+        ? state.result.stats.csvSidcs
+        : state.status === "loading"
+          ? state.result?.stats.csvSidcs
+          : undefined;
+    if (fromStats) return fromStats;
+    if (!csvContent) return [];
+    const matches = csvContent.match(/\b\d{20}\b/g);
+    return matches ? Array.from(new Set(matches)) : [];
+  }, [state, csvContent]);
   const [palette, setPalette] = useState<PaletteColor[]>(loadPalette);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [basemapId, setBasemapId] = useState(1);
@@ -878,6 +891,7 @@ export default function App() {
                   : undefined
             }
             csvFilename={csvFilename}
+            csvSidcs={csvSidcs}
             mgrsTL={mgrsTL}
             scale={scale}
             width={width}
