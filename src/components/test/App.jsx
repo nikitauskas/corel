@@ -14,15 +14,6 @@ import {
 } from "./sidc";
 import { renderMilSymPreviewToSvg } from "../../lib/scid-delta-symbols-min.js";
 
-/* Заголовки секцій (у structure.json їх немає, лише id) */
-const SECTION_TITLES = {
-  0: "Основне",
-  1: "Статус та ідентифікація",
-  2: "Джерело інформації",
-  3: "Формування",
-  4: "Додаткові параметри",
-};
-
 const PREVIEW_SIZE = 256;
 
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
@@ -60,25 +51,50 @@ function formatDtg(local) {
   return `${d}${h}${mi}Z${MONTHS[+mo - 1]}${y.slice(2)}`;
 }
 
-/** Сегменти SIDC для відображення під полем введення */
-function buildSidcParts(sidc, titles) {
-  const seg = (key, label, extra = {}) => ({ label, value: getSeg(sidc, key), ...extra });
-  return [
-    seg("VERSION", "Версія", { fixed: true }),
-    seg("CTX", "Контекст"),
-    seg("HO", titles.HO),
-    seg("SS", "Набір символів"),
-    seg("ST", titles.ST),
-    seg("HQ", titles.HQ),
-    seg("ADR", titles.ADR),
-    seg("ENTITY", "Головний значок"),
-    seg("S1", titles.S1),
-    seg("S2", titles.S2),
-  ];
+/** Абревіатури SIDC: VV-C-A-SS-S-H-EE-EEEEEE-M1-M2 (довжина = кількість цифр) */
+const SIDC_ABBR = [
+  { abbr: "VV", len: 2, hint: "Версія" },
+  { abbr: "C", len: 1, hint: "Контекст (реальність, навчання, моделювання)" },
+  { abbr: "A", len: 1, hint: "Ідентифікація (дружній, ворожий, нейтральний тощо)" },
+  { abbr: "SS", len: 2, hint: "Набір символів (повітря, суша, море…)" },
+  { abbr: "S", len: 1, hint: "Статус (присутній, пошкоджений, знищений)" },
+  { abbr: "H", len: 1, hint: "Штаб / тактична група / хибний індикатор" },
+  { abbr: "EE", len: 2, hint: "Ешелон / мобільність / буксирована антена" },
+  { abbr: "EEEEEE", len: 6, hint: "Код об'єкта (головний значок)" },
+  { abbr: "M1", len: 2, hint: "Модифікатор 1 (дрібний текст у значку, над значком)" },
+  { abbr: "M2", len: 2, hint: "Модифікатор 2 (дрібний текст у значку, під значком)" },
+];
+
+/** "10031000001211000000" -> "10 0 3 10 0 0 00 121100 00 00" за групами SIDC_ABBR */
+function formatSidc(digits) {
+  const out = [];
+  let i = 0;
+  for (const { len } of SIDC_ABBR) {
+    if (i >= digits.length) break;
+    out.push(digits.slice(i, i + len));
+    i += len;
+  }
+  return out.join(" ");
 }
 
+/** Позначки полів форми: ключ сегмента -> абревіатура */
+const FIELD_TAGS = {
+  CTX: "C",
+  HO: "A",
+  SS: "SS",
+  ST: "S",
+  HQ: "H",
+  ADR: "EE",
+  ENTITY: "EEEEEE",
+  S1: "M1",
+  S2: "M2",
+};
+
+/** Порядок полів — як у SIDC */
+const FORM_ORDER = ["CTX", "HO", "SS", "ST", "HQ", "ADR", "ENTITY", "S1", "S2"];
+
 const allFields = structure.sections.flatMap((s) => s.fields);
-const titles = Object.fromEntries(allFields.map((f) => [f.key, f.title]));
+const fieldByKey = Object.fromEntries(allFields.map((f) => [f.key, f]));
 
 const inputCls =
   "w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 " +
@@ -88,6 +104,7 @@ const inputCls =
 /* ---------- поле форми ---------- */
 
 function Field({ field, value, onChange }) {
+  const tag = FIELD_TAGS[field.key];
   const id = `f-${field.key}`;
   const disabled = field.t === "A" && field.enabled === false;
   const res = field.res ?? {};
@@ -165,11 +182,11 @@ function Field({ field, value, onChange }) {
     );
   }
 
-  const wide = field.type === "TEXT" || field.title.length > 28;
   return (
-    <div className={wide ? "sm:col-span-2" : ""}>
+    <div>
       <div className="mb-1 flex items-baseline justify-between gap-2">
         <label htmlFor={id} className="text-sm font-medium text-stone-700">
+          {tag && <span className="font-mono text-stone-500">[{tag}] </span>}
           {field.title}
         </label>
         {field.type === "TEXT" && res.max ? (
@@ -188,21 +205,54 @@ function Field({ field, value, onChange }) {
 /** Поле SIDC: можна вводити/вставляти 20 цифр — форма оновиться, щойно код повний */
 function SidcInput({ sidc, onChange }) {
   const [draft, setDraft] = useState(null);
-  const text = draft ?? sidc;
+  const digits = draft ?? sidc;
+  const text = formatSidc(digits);
   const incomplete = draft !== null && draft.length < SIDC_LENGTH;
 
   const handle = (e) => {
-    const digits = cleanDigits(e.target.value);
-    if (digits.length === SIDC_LENGTH) {
+    const d = cleanDigits(e.target.value);
+    if (d.length === SIDC_LENGTH) {
       setDraft(null);
-      onChange(digits);
+      onChange(d);
     } else {
-      setDraft(digits);
+      setDraft(d);
     }
   };
 
   return (
     <div>
+      {/* абревіатури рівно над групами цифр (моноширинний шрифт, 1ch = 1 цифра) */}
+      <div
+        className="flex gap-[1ch] px-[calc(0.75rem+1px)] pb-1 font-mono text-sm leading-none text-stone-500"
+        aria-hidden="true"
+      >
+        {SIDC_ABBR.map((p, i) => {
+          const pos =
+            i < 4 ? "left-0" : i > 6 ? "right-0" : "left-1/2 -translate-x-1/2";
+          return (
+            <span
+              key={p.abbr}
+              style={{ width: `${p.len}ch` }}
+              className="group relative shrink-0 cursor-help overflow-visible text-center"
+            >
+              <span className="inline-block whitespace-nowrap border-b border-dotted border-stone-400 group-hover:text-moss-700">
+                {p.abbr}
+              </span>
+              <span
+                role="tooltip"
+                className={
+                  "pointer-events-none absolute bottom-full z-10 mb-1 hidden w-max max-w-[220px] " +
+                  "whitespace-normal rounded bg-stone-800 px-2 py-1 text-left font-sans text-xs " +
+                  "leading-snug text-white shadow-lg group-hover:block " +
+                  pos
+                }
+              >
+                <span className="font-mono font-semibold">{p.abbr}</span> — {p.hint}
+              </span>
+            </span>
+          );
+        })}
+      </div>
       <input
         type="text"
         inputMode="numeric"
@@ -215,7 +265,7 @@ function SidcInput({ sidc, onChange }) {
         onChange={handle}
         onBlur={() => setDraft(null)}
         className={
-          "w-full rounded-md border bg-white px-3 py-2 font-mono text-base tracking-wider text-stone-900 " +
+          "w-full rounded-md border bg-white px-3 py-2 font-mono text-sm text-stone-900 " +
           "focus:outline-none focus:ring-2 " +
           (incomplete
             ? "border-amber-500 focus:border-amber-500 focus:ring-amber-500/25"
@@ -224,14 +274,14 @@ function SidcInput({ sidc, onChange }) {
       />
       <p id="sidc-hint" className={"mt-1 text-xs " + (incomplete ? "text-amber-700" : "text-stone-500")}>
         {incomplete
-          ? `Введено ${text.length} із ${SIDC_LENGTH} цифр — форма оновиться, коли код буде повним`
+          ? `Введено ${digits.length} із ${SIDC_LENGTH} цифр — форма оновиться, коли код буде повним`
           : "Можна ввести або вставити 20 цифр — поля нижче оновляться"}
       </p>
     </div>
   );
 }
 
-function Preview({ svg, parts, sidc, filled, onSidcChange, onReset }) {
+function Preview({ svg, sidc, filled, onSidcChange, onReset }) {
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {
@@ -274,22 +324,6 @@ function Preview({ svg, parts, sidc, filled, onSidcChange, onReset }) {
         <div className="mt-2">
           <SidcInput sidc={sidc} onChange={onSidcChange} />
         </div>
-        <div className="mt-3 flex flex-wrap gap-x-2 gap-y-1 font-mono text-base">
-          {parts.map((p, i) => (
-            <span
-              key={i}
-              title={p.label}
-              className={
-                p.fixed || /^0+$/.test(p.value)
-                  ? "rounded bg-stone-100 px-1.5 py-0.5 text-stone-400"
-                  : "rounded bg-moss-100 px-1.5 py-0.5 font-semibold text-moss-900"
-              }
-            >
-              {p.value}
-            </span>
-          ))}
-        </div>
-
         {filled.length > 0 && (
           <dl className="mt-5 space-y-1.5 border-t border-stone-200 pt-4 text-sm">
             {filled.map(([label, val]) => (
@@ -351,8 +385,6 @@ export default function App() {
   /* вибір значка підтягує і його набір символів */
   const pickObject = (o) => setSidc((s) => setSeg(setSeg(s, "SS", o.ss), "ENTITY", o.entity));
 
-  const parts = useMemo(() => buildSidcParts(sidc, titles), [sidc]);
-
   /* значення модифікаторів (не SIDC) для рендера */
   const modifiers = useMemo(() => {
     const out = {};
@@ -397,81 +429,59 @@ export default function App() {
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
         <h1 className="text-2xl font-semibold tracking-tight">Конструктор тактичного знака</h1>
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
           <form
             onSubmit={(e) => e.preventDefault()}
-            className="divide-y divide-stone-200 rounded-xl border border-stone-300 bg-white"
+            className="space-y-4 rounded-xl border border-stone-300 bg-white p-5"
           >
-            <fieldset className="p-5">
-              <legend className="float-left mb-4 w-full text-base font-semibold text-moss-700">
-                {SECTION_TITLES[0]}
-              </legend>
-              <div className="clear-both grid gap-x-4 gap-y-4 sm:grid-cols-2">
-                <Field
-                  field={CONTEXT_FIELD}
-                  value={getSeg(sidc, "CTX")}
-                  onChange={setPart("CTX")}
-                />
-                <Field
-                  field={SYMBOL_SET_FIELD}
-                  value={symbolSet}
-                  onChange={changeSymbolSet}
-                />
-                <div className="sm:col-span-2">
-                  <p className="mb-1 text-sm font-medium text-stone-700">Головний значок</p>
-                  <ObjectSearch
-                    value={object}
-                    symbolSet={symbolSet}
-                    onChange={pickObject}
-                    onReset={
-                      entity !== EMPTY_ENTITY ? () => setSidc((s) => setSeg(s, "ENTITY", EMPTY_ENTITY)) : undefined
-                    }
-                  />
-                  {!object && entity !== EMPTY_ENTITY && (
-                    <p className="mt-2 text-xs text-amber-700">
-                      Код значка {entity} відсутній у довіднику вибраного набору символів.
+            {FORM_ORDER.map((key) => {
+              if (key === "CTX")
+                return <Field key={key} field={CONTEXT_FIELD} value={getSeg(sidc, "CTX")} onChange={setPart("CTX")} />;
+              if (key === "SS")
+                return <Field key={key} field={SYMBOL_SET_FIELD} value={symbolSet} onChange={changeSymbolSet} />;
+              if (key === "ENTITY")
+                return (
+                  <div key={key}>
+                    <p className="mb-1 text-sm font-medium text-stone-700">
+                      <span className="font-mono text-stone-500">[{FIELD_TAGS.ENTITY}] </span>
+                      Головний значок
                     </p>
-                  )}
-                  {symbolSet === "00" && (
-                    <p className="mt-2 text-xs text-stone-500">
-                      Набір символів не вибрано — пошук іде по всіх наборах, а вибраний значок сам
-                      встановить потрібний набір.
-                    </p>
-                  )}
-                </div>
-              </div>
-            </fieldset>
-            {structure.sections.map((section) => (
-              <fieldset key={section.id} className="p-5">
-                <legend className="float-left mb-4 w-full text-base font-semibold text-moss-700">
-                  {SECTION_TITLES[section.id] ?? `Секція ${section.id}`}
-                </legend>
-                <div className="clear-both grid gap-x-4 gap-y-4 sm:grid-cols-2">
-                  {section.fields.map((field) =>
-                    SIDC_FIELDS.includes(field.key) ? (
-                      <Field
-                        key={field.key}
-                        field={field}
-                        value={getSeg(sidc, field.key)}
-                        onChange={setPart(field.key)}
-                      />
-                    ) : (
-                      <Field
-                        key={field.key}
-                        field={field}
-                        value={extras[field.key] ?? ""}
-                        onChange={setExtra(field.key)}
-                      />
-                    ),
-                  )}
-                </div>
-              </fieldset>
-            ))}
+                    <ObjectSearch
+                      value={object}
+                      symbolSet={symbolSet}
+                      onChange={pickObject}
+                      onReset={
+                        entity !== EMPTY_ENTITY ? () => setSidc((s) => setSeg(s, "ENTITY", EMPTY_ENTITY)) : undefined
+                      }
+                    />
+                    {!object && entity !== EMPTY_ENTITY && (
+                      <p className="mt-2 text-xs text-amber-700">
+                        Код значка {entity} відсутній у довіднику вибраного набору символів.
+                      </p>
+                    )}
+                    {symbolSet === "00" && (
+                      <p className="mt-2 text-xs text-stone-500">
+                        Набір символів не вибрано — пошук іде по всіх наборах, а вибраний значок сам
+                        встановить потрібний набір.
+                      </p>
+                    )}
+                  </div>
+                );
+              const field = fieldByKey[key];
+              return field ? (
+                <Field key={key} field={field} value={getSeg(sidc, key)} onChange={setPart(key)} />
+              ) : null;
+            })}
+            {/* поля поза SIDC (якщо з'являться у structure.json) */}
+            {allFields
+              .filter((f) => f.t !== "S")
+              .map((f) => (
+                <Field key={f.key} field={f} value={extras[f.key] ?? ""} onChange={setExtra(f.key)} />
+              ))}
           </form>
 
           <Preview
             svg={svg}
-            parts={parts}
             sidc={sidc}
             filled={filled}
             onSidcChange={(v) => isValidSidc(v) && setSidc(v)}
