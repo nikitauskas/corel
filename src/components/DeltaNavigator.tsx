@@ -244,10 +244,10 @@ export default function DeltaNavigator({
         onChange={(e) => setQ(e.target.value)}
         onKeyDown={onKeyDown}
         placeholder="Пошук / Search… (Винищувач, Fighter)"
-        className="w-full rounded-lg bg-[#434753] text-[#e1e4ea] placeholder-[#9a9fab] px-4 py-3 text-base outline-none focus:ring-2 focus:ring-[#4a7bd9]"
+        className="w-full rounded-sm bg-[#434753] text-[#e1e4ea] placeholder-[#9a9fab] px-4 py-3 text-base outline-none focus:ring-2 focus:ring-[#4a7bd9]"
       />
 
-      <div className="flex-1 min-h-0 flex flex-col rounded-xl border border-[#3b4252] bg-[#2d3341] overflow-hidden">
+      <div className="flex-1 min-h-0 flex flex-col rounded-sm border border-[#3b4252] bg-[#2d3341] overflow-hidden">
         <div className="flex items-center gap-3 px-3 py-2.5 border-b border-[#3b4252] bg-[#323949]">
           <button
             onMouseDown={(e) => e.preventDefault()}
@@ -325,10 +325,6 @@ export default function DeltaNavigator({
           })}
           {items.length > LIMIT && <div className="p-3 text-center text-xs text-[#8b91a0]">Showing first {LIMIT} of {items.length} — refine your search</div>}
         </div>
-      </div>
-
-      <div className="text-xs text-[#7a8090] flex flex-wrap gap-x-4 gap-y-1 justify-center">
-        <span>↑ ↓ move (↑ from first row = go up)</span><span>Enter select (SIDC)</span><span>→ open folder</span><span>Backspace / Esc up</span>
       </div>
     </div>
   );

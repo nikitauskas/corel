@@ -44,13 +44,13 @@ function SymbolPickerColumn({
   const icon = useMemo(() => (sidc ? sidcPlaceholder(sidc) : null), [sidc]);
 
   return (
-    <div className="flex flex-col min-w-0 h-full bg-gray-950/60 border border-gray-800 rounded-xl p-3 overflow-hidden">
-      <div className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2 shrink-0">
+    <div className="flex flex-col min-w-0 h-full rounded-xl p-3 overflow-hidden">
+      <div className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2 shrink-0 text-center">
         {label}
       </div>
 
       {sidc ? (
-        <div className="flex-1 flex flex-col items-center justify-center gap-3 p-4 bg-gray-900/80 border border-gray-700/60 rounded-xl text-center">
+        <div className="flex-1 flex flex-col items-center justify-center gap-3 p-4 bg-black/40 border border-gray-700/60 rounded-xl text-center">
           <div className="w-16 h-16 flex items-center justify-center [&_svg]:w-full [&_svg]:h-full">
             {icon}
           </div>
@@ -166,6 +166,15 @@ export function ElementReplacementModal({
             onSelect={setReplacementSidc}
             onClear={() => setReplacementSidc(null)}
           />
+        </div>
+        <div className="pb-4">
+          <div className="text-xs text-[#7a8090] flex flex-wrap gap-x-4 gap-y-1 justify-center">
+            <span>Type to search</span>
+            <span>↑ ↓ Navigate</span>
+            <span>↵ Select</span>
+            <span>→ Open folder</span>
+            <span>← / ⌫ Go back</span>
+          </div>
         </div>
 
         {/* Footer */}
