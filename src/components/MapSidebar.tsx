@@ -520,7 +520,7 @@ export function MapSidebar({
           <div className="space-y-2">
             {elementReplacements.length > 0 && (
               <div className="bg-gray-800/40 border border-gray-700/50 rounded-lg overflow-hidden">
-                <div className="grid grid-cols-[1fr_20px_1fr] gap-2 px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-gray-400 border-b border-gray-700/50 bg-gray-800/60">
+                <div className="grid grid-cols-[1fr_20px_1fr] gap-2 px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-gray-400 border-b border-gray-700/50 bg-gray-800/60 text-center">
                   <span>Original</span>
                   <span />
                   <span>Replacement</span>
