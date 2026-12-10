@@ -1,4 +1,4 @@
-import tree from "./objects.json";
+import tree from "../delta_objects_tree.json";
 
 /** Нормалізація для пошуку: регістр + різні апострофи */
 export const norm = (s) =>

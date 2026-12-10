@@ -191,6 +191,50 @@ function Field({ field, value, onChange }) {
 
 /* ---------- попередній перегляд ---------- */
 
+/** Абревіатура сегмента з підказкою при наведенні (на стані, без залежності від CSS-варіантів) */
+function Abbr({ p, align }) {
+  const [open, setOpen] = useState(false);
+  const pos =
+    align === "left"
+      ? { left: 0 }
+      : align === "right"
+        ? { right: 0 }
+        : { left: "50%", transform: "translateX(-50%)" };
+  return (
+    <span
+      className="relative cursor-help text-[11px] leading-none text-stone-500"
+      style={{ position: "relative" }}
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <span className="border-b border-dotted border-stone-400" style={{ color: open ? "#15803d" : undefined }}>
+        {p.abbr}
+      </span>
+      {open && (
+        <span
+          role="tooltip"
+          className="rounded bg-stone-800 px-2 py-1 text-left font-sans text-xs leading-snug text-white shadow-lg"
+          style={{
+            position: "absolute",
+            bottom: "100%",
+            marginBottom: 6,
+            zIndex: 50,
+            width: "max-content",
+            maxWidth: 220,
+            pointerEvents: "none",
+            background: "#292524",
+            color: "#fff",
+            ...pos,
+          }}
+        >
+          <span style={{ display: "block", fontWeight: 600 }}>{p.name}</span>
+          <span style={{ display: "block", color: "#d6d3d1" }}>{p.hint}</span>
+        </span>
+      )}
+    </span>
+  );
+}
+
 /**
  * Редактор SIDC: 10 окремих полів без рамок, кожне під своєю абревіатурою.
  * Поки сегмент неповний, зміни лишаються в чернетці й не ламають решту коду;
@@ -268,21 +312,7 @@ function SidcInput({ sidc, onChange }) {
           const pos = i < 3 ? "left-0" : i > 6 ? "right-0" : "left-1/2 -translate-x-1/2";
           return (
             <div key={p.key} className="flex flex-col items-center">
-              <span className="group relative cursor-help text-[11px] leading-none text-stone-500">
-                <span className="border-b border-dotted border-stone-400 group-hover:text-moss-700">{p.abbr}</span>
-                <span
-                  role="tooltip"
-                  className={
-                    "pointer-events-none absolute bottom-full z-20 mb-1.5 hidden w-max max-w-[220px] " +
-                    "rounded bg-stone-800 px-2 py-1 text-left font-sans text-xs leading-snug text-white " +
-                    "shadow-lg group-hover:block " +
-                    pos
-                  }
-                >
-                  <span className="block font-semibold">{p.name}</span>
-                  <span className="block text-stone-300">{p.hint}</span>
-                </span>
-              </span>
+              <Abbr p={p} align={i < 3 ? "left" : i > 6 ? "right" : "center"} />
               <input
                 ref={(el) => (refs.current[i] = el)}
                 type="text"
@@ -329,12 +359,13 @@ function Preview({ svg, sidc, filled, onSidcChange, onReset }) {
   };
 
   return (
-    <aside className="md:sticky md:top-6 md:self-start">
+    <aside style={{ flex: "0 0 400px", maxWidth: "100%", position: "sticky", top: 16 }}>
       <div className="rounded-xl border border-stone-300 bg-white p-5">
         <div className="flex aspect-square items-center justify-center overflow-hidden rounded-lg border border-dashed border-stone-300 bg-moss-50">
           {svg ? (
             <div
-              className="h-full w-full [&>svg]:h-full [&>svg]:w-full"
+              className="h-full w-full"
+              style={{ width: "100%", height: "100%" }}
               dangerouslySetInnerHTML={{ __html: svg }}
             />
           ) : (
@@ -439,7 +470,9 @@ export default function App() {
     };
     const padding = 10;
     const iconContent = renderMilSymPreviewToSvg(options, padding);
-    return iconContent;
+    return typeof iconContent === "string"
+      ? iconContent.replace(/<svg([^>]*?)\swidth="[^"]*"\sheight="[^"]*"/, '<svg$1 width="100%" height="100%"')
+      : iconContent;
   }, [sidc]);
 
   /* підписи для списку «заповнені поля» */
@@ -463,10 +496,11 @@ export default function App() {
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
         <h1 className="text-2xl font-semibold tracking-tight">Конструктор тактичного знака</h1>
 
-        <div className="mt-6 grid gap-6 md:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="mt-6" style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 24 }}>
           <form
             onSubmit={(e) => e.preventDefault()}
             className="space-y-4 rounded-xl border border-stone-300 bg-white p-5"
+            style={{ flex: "1 1 360px", minWidth: 0 }}
           >
             {FORM_ORDER.map((key) => {
               if (key === "CTX")
