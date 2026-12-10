@@ -120,7 +120,7 @@ const inputCls =
 
 /* ---------- поле форми ---------- */
 
-function Field({ field, value, onChange, preview }) {
+function Field({ field, value, onChange, preview, allowX = true }) {
   const tag = FIELD_TAGS[field.key];
   const id = `f-${field.key}`;
   const disabled = field.t === "A" && field.enabled === false;
@@ -130,7 +130,7 @@ function Field({ field, value, onChange, preview }) {
   if (field.t === "S") {
     const len = POS[field.key][1] - POS[field.key][0];
     const options = [
-      { value: "X".repeat(len), label: X_LABEL },
+      ...(allowX ? [{ value: "X".repeat(len), label: X_LABEL }] : []),
       ...field.modifiers.map((m) => ({ value: m.code, label: `${m.title} (${m.code})` })),
     ];
     /* код, введений у SIDC вручну, якого немає в довіднику */
@@ -296,7 +296,8 @@ function SidcInput({ sidc, onChange }) {
 
   const handleChange = (i, e) => {
     const { key, len } = SIDC_ABBR[i];
-    const d = e.target.value.toUpperCase().replace(/[^0-9X]/g, "").slice(0, len);
+    const allowed = key === "SS" ? /[^0-9]/g : /[^0-9X]/g; // у наборі символів X недопустимий
+    const d = e.target.value.toUpperCase().replace(allowed, "").slice(0, len);
     if (d.length === len) {
       setDraft(key, null);
       onChange(setSeg(sidc, key, d));
@@ -309,7 +310,7 @@ function SidcInput({ sidc, onChange }) {
   const handleBlur = (i) => {
     const { key, len } = SIDC_ABBR[i];
     const d = drafts[key];
-    if (d) onChange(setSeg(sidc, key, d.padStart(len, "0")));
+    if (d) onChange(setSeg(sidc, key, /^X+$/.test(d) ? "X".repeat(len) : d.padStart(len, "0")));
     setDraft(key, null);
   };
 
@@ -554,7 +555,7 @@ export default function App() {
               if (key === "CTX")
                 return <Field key={key} field={CONTEXT_FIELD} value={getSeg(sidc, "CTX")} onChange={setPart("CTX")} preview={previewFor("CTX")} />;
               if (key === "SS")
-                return <Field key={key} field={SYMBOL_SET_FIELD} value={symbolSet} onChange={changeSymbolSet} preview={previewFor("SS")} />;
+                return <Field key={key} field={SYMBOL_SET_FIELD} value={symbolSet} onChange={changeSymbolSet} preview={previewFor("SS")} allowX={false} />;
               if (key === "ENTITY")
                 return (
                   <div key={key}>
@@ -582,15 +583,7 @@ export default function App() {
                           Скинути
                         </button>
                       </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setSidc((s) => setSeg(s, "ENTITY", "XXXXXX"))}
-                        className="mt-2 rounded-md border border-stone-300 px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50"
-                      >
-                        {X_LABEL}
-                      </button>
-                    )}
+                    ) : null}
                     {!object && entity !== EMPTY_ENTITY && !hasX(entity) && (
                       <p className="mt-2 text-xs text-amber-700">
                         Код значка {entity} відсутній у довіднику вибраного набору символів.
@@ -621,7 +614,7 @@ export default function App() {
             svg={svg}
             sidc={sidc}
             filled={filled}
-            onSidcChange={(v) => isValidSidc(v) && setSidc(v)}
+            onSidcChange={(v) => isValidSidc(v) && setSidc(setSeg(v, "SS", getSeg(v, "SS").replace(/X/g, "0")))}
             onReset={() => {
               setSidc(initialSidc());
               setExtras(initialExtras());
