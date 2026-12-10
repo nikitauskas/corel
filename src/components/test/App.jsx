@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import structure from "./structure.json";
 import ObjectSearch from "./ObjectSearch.jsx";
+import IconSelect from "./IconSelect.jsx";
 import { SYMBOL_SETS, findObject, getSymbolSet } from "./objects";
 import {
   CONTEXTS,
@@ -19,6 +20,27 @@ import {
 import { renderMilSymPreviewToSvg } from "../../lib/scid-delta-symbols-min.js";
 
 const PREVIEW_SIZE = 256;
+
+/** Шаблон -> SVG (X малюємо як 0). Кеш, бо в списках десятки мініатюр. */
+const iconCache = new Map();
+function renderIcon(template) {
+  if (iconCache.has(template)) return iconCache.get(template);
+  let svg = "";
+  try {
+    const out = renderMilSymPreviewToSvg(
+      { width: PREVIEW_SIZE, height: PREVIEW_SIZE, padding: 0, sidc: toRenderSidc(template), coordinates: [[10, 10]] },
+      10,
+    );
+    svg =
+      typeof out === "string"
+        ? out.replace(/<svg([^>]*?)\swidth="[^"]*"\sheight="[^"]*"/, '<svg$1 width="100%" height="100%"')
+        : "";
+  } catch {
+    svg = "";
+  }
+  iconCache.set(template, svg);
+  return svg;
+}
 
 /** Підпис значення X у списках */
 const X_LABEL = "X - так само як в оригіналі";
@@ -98,7 +120,7 @@ const inputCls =
 
 /* ---------- поле форми ---------- */
 
-function Field({ field, value, onChange }) {
+function Field({ field, value, onChange, preview }) {
   const tag = FIELD_TAGS[field.key];
   const id = `f-${field.key}`;
   const disabled = field.t === "A" && field.enabled === false;
@@ -106,21 +128,24 @@ function Field({ field, value, onChange }) {
   let control;
 
   if (field.t === "S") {
+    const len = POS[field.key][1] - POS[field.key][0];
+    const options = [
+      { value: "X".repeat(len), label: X_LABEL },
+      ...field.modifiers.map((m) => ({ value: m.code, label: `${m.title} (${m.code})` })),
+    ];
+    /* код, введений у SIDC вручну, якого немає в довіднику */
+    if (!options.some((o) => o.value === value))
+      options.push({
+        value,
+        label: hasX(value) ? `Власне значення (${value})` : `Невідоме значення (${value})`,
+      });
     control = (
-      <select id={id} className={inputCls} value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value={"X".repeat(POS[field.key][1] - POS[field.key][0])}>{X_LABEL}</option>
-        {field.modifiers.map((m) => (
-          <option key={m.code} value={m.code}>
-            {m.title} ({m.code})
-          </option>
-        ))}
-        {/* код, введений у SIDC вручну, якого немає в довіднику */}
-        {!isAllX(value) && !field.modifiers.some((m) => m.code === value) && (
-          <option value={value}>
-            {hasX(value) ? `Власне значення (${value})` : `Невідоме значення (${value})`}
-          </option>
-        )}
-      </select>
+      <IconSelect
+        id={id}
+        value={value}
+        onChange={onChange}
+        options={options.map((o) => ({ ...o, preview: preview ? () => preview(o.value) : undefined }))}
+      />
     );
   } else if (field.type === "ENUM") {
     control = (
@@ -438,8 +463,8 @@ const SYMBOL_SET_FIELD = {
   modifiers: SYMBOL_SETS.map((s) => ({ code: s.code, title: s.nameUa })),
 };
 
-export default function App({ sidcParam }) {
-  const [sidc, setSidc] = useState(sidcParam || initialSidc);
+export default function App() {
+  const [sidc, setSidc] = useState(initialSidc);
   const [extras, setExtras] = useState(initialExtras);
   const setExtra = (key) => (val) => setExtras((v) => ({ ...v, [key]: val }));
 
@@ -474,20 +499,23 @@ export default function App({ sidcParam }) {
     return out;
   }, [extras]);
 
-  const svg = useMemo(() => {
-    const options = {
-      width: PREVIEW_SIZE,
-      height: PREVIEW_SIZE,
-      padding: 0,
-      sidc: toRenderSidc(sidc), // X у шаблоні малюємо як 0
-      coordinates: [[10, 10]],
-    };
-    const padding = 10;
-    const iconContent = renderMilSymPreviewToSvg(options, padding);
-    return typeof iconContent === "string"
-      ? iconContent.replace(/<svg([^>]*?)\swidth="[^"]*"\sheight="[^"]*"/, '<svg$1 width="100%" height="100%"')
-      : iconContent;
-  }, [sidc]);
+  /* Мініатюра для пункту списку: лише рамка (контекст, ідентифікація, набір)
+     + той параметр, що змінюється. Решта (статус, штаб, ешелон, значок, модифікатори) — порожні. */
+  const bareSidc = (over = {}) => {
+    let b = DEFAULT_SIDC;
+    for (const k of ["VERSION", "CTX", "HO", "SS"]) b = setSeg(b, k, getSeg(sidc, k));
+    for (const [k, v] of Object.entries(over)) b = setSeg(b, k, v);
+    return b;
+  };
+  const previewFor = (key) => (code) =>
+    renderIcon(
+      bareSidc(
+        /* модифікатори M1/M2 малюються лише разом зі значком — беремо поточний */
+        key === "S1" || key === "S2" ? { ENTITY: getSeg(sidc, "ENTITY"), [key]: code } : { [key]: code },
+      ),
+    );
+
+  const svg = useMemo(() => renderIcon(sidc), [sidc]);
 
   /* підписи для списку «заповнені поля» */
   const filled = useMemo(() => {
@@ -524,9 +552,9 @@ export default function App({ sidcParam }) {
           >
             {FORM_ORDER.map((key) => {
               if (key === "CTX")
-                return <Field key={key} field={CONTEXT_FIELD} value={getSeg(sidc, "CTX")} onChange={setPart("CTX")} />;
+                return <Field key={key} field={CONTEXT_FIELD} value={getSeg(sidc, "CTX")} onChange={setPart("CTX")} preview={previewFor("CTX")} />;
               if (key === "SS")
-                return <Field key={key} field={SYMBOL_SET_FIELD} value={symbolSet} onChange={changeSymbolSet} />;
+                return <Field key={key} field={SYMBOL_SET_FIELD} value={symbolSet} onChange={changeSymbolSet} preview={previewFor("SS")} />;
               if (key === "ENTITY")
                 return (
                   <div key={key}>
@@ -538,6 +566,7 @@ export default function App({ sidcParam }) {
                       value={object}
                       symbolSet={searchSet}
                       onChange={pickObject}
+                      renderPreview={(o) => renderIcon(bareSidc({ SS: o.ss, ENTITY: o.entity }))}
                       onReset={
                         entity !== EMPTY_ENTITY ? () => setSidc((s) => setSeg(s, "ENTITY", EMPTY_ENTITY)) : undefined
                       }
@@ -577,7 +606,7 @@ export default function App({ sidcParam }) {
                 );
               const field = fieldByKey[key];
               return field ? (
-                <Field key={key} field={field} value={getSeg(sidc, key)} onChange={setPart(key)} />
+                <Field key={key} field={field} value={getSeg(sidc, key)} onChange={setPart(key)} preview={previewFor(key)} />
               ) : null;
             })}
             {/* поля поза SIDC (якщо з'являться у structure.json) */}

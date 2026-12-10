@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { searchObjects, OBJECTS } from "./objects";
+import { Icon } from "./IconSelect.jsx";
 
 /**
  * Вибір головного значка (поз. 11–16 SIDC).
@@ -7,7 +8,7 @@ import { searchObjects, OBJECTS } from "./objects";
  * обраний набір звужує список, "00" — пошук по всіх наборах.
  * onReset — скинути значок до 000000 (кнопка показується, лише якщо передано).
  */
-export default function ObjectSearch({ value, onChange, symbolSet = "00", onReset }) {
+export default function ObjectSearch({ value, onChange, symbolSet = "00", onReset, renderPreview }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -93,17 +94,20 @@ export default function ObjectSearch({ value, onChange, symbolSet = "00", onRese
                         pick(o);
                       }}
                       onMouseEnter={() => setActive(i)}
-                      className={`cursor-pointer px-3 py-2 ${i === active ? "bg-moss-100" : ""}`}
+                      className={`flex cursor-pointer items-center gap-2 px-3 py-2 ${i === active ? "bg-moss-100" : ""}`}
                     >
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-sm font-medium text-stone-900">{o.nameUa}</span>
-                        <span className="shrink-0 font-mono text-xs text-stone-400">{o.sidc}</span>
-                      </div>
-                      {o.path.length > 0 && (
-                        <div className="mt-0.5 truncate text-xs text-stone-500">
-                          {o.path.join(" › ")}
+                      {renderPreview && <Icon svg={renderPreview(o)} size={44} />}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="text-sm font-medium text-stone-900">{o.nameUa}</span>
+                          <span className="shrink-0 font-mono text-xs text-stone-400">{o.sidc}</span>
                         </div>
-                      )}
+                        {o.path.length > 0 && (
+                          <div className="mt-0.5 truncate text-xs text-stone-500">
+                            {o.path.join(" › ")}
+                          </div>
+                        )}
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -120,7 +124,8 @@ export default function ObjectSearch({ value, onChange, symbolSet = "00", onRese
 
       {value && (
         <div className="mt-3 flex items-start justify-between gap-3 rounded-md border border-moss-600/30 bg-moss-50 px-3 py-2.5">
-          <div className="min-w-0">
+          {renderPreview && <Icon svg={renderPreview(value)} size={56} />}
+          <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-stone-900">{value.nameUa}</p>
             <p className="text-xs text-stone-500">{value.nameEn}</p>
             {value.path.length > 0 && (
