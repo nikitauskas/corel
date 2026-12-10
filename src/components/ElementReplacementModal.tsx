@@ -5,6 +5,9 @@ import DeltaNavigator, {
   sidcPlaceholder,
 } from "./DeltaNavigator";
 
+import Test from "./Test";
+import App from "./test/App";
+
 export function ArrowRightIcon({
   className = "w-5 h-5 text-gray-400",
 }: {
@@ -137,7 +140,7 @@ export function ElementReplacementModal({
       onClick={onClose}
     >
       <div
-        className="bg-gray-900 border border-gray-700 rounded-2xl shadow-2xl w-full max-w-6xl h-[80vh] flex flex-col overflow-hidden"
+        className="bg-gray-900 border border-gray-700 rounded-2xl shadow-2xl w-full max-w-6xl h-[80vh] flex flex-col overflow-y-scroll"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -156,7 +159,7 @@ export function ElementReplacementModal({
         </div>
 
         {/* 3 Columns */}
-        <div className="flex-1 min-h-0 grid grid-cols-[1fr_auto_1fr] gap-4 p-4 overflow-hidden">
+        {/* <div className="flex-1 min-h-0 grid grid-cols-[1fr_auto_1fr] gap-4 p-4 overflow-hidden">
           <SymbolPickerColumn
             label="Original Symbol"
             sidc={originalSidc}
@@ -188,6 +191,10 @@ export function ElementReplacementModal({
             <span>→ Open folder</span>
             <span>← / ⌫ Go back</span>
           </div>
+        </div> */}
+
+        <div className="pb-4 height-[900px]">
+          <App sidcParam="10X31020001211000100" />
         </div>
 
         {/* Footer */}

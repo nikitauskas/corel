@@ -10,12 +10,18 @@ import {
   SIDC_LENGTH,
   cleanDigits,
   getSeg,
+  hasX,
+  isAllX,
   isValidSidc,
   setSeg,
+  toRenderSidc,
 } from "./sidc";
 import { renderMilSymPreviewToSvg } from "../../lib/scid-delta-symbols-min.js";
 
 const PREVIEW_SIZE = 256;
+
+/** Підпис значення X у списках */
+const X_LABEL = "X - так само як в оригіналі";
 
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 
@@ -102,14 +108,17 @@ function Field({ field, value, onChange }) {
   if (field.t === "S") {
     control = (
       <select id={id} className={inputCls} value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value={"X".repeat(POS[field.key][1] - POS[field.key][0])}>{X_LABEL}</option>
         {field.modifiers.map((m) => (
           <option key={m.code} value={m.code}>
             {m.title} ({m.code})
           </option>
         ))}
         {/* код, введений у SIDC вручну, якого немає в довіднику */}
-        {!field.modifiers.some((m) => m.code === value) && (
-          <option value={value}>Невідоме значення ({value})</option>
+        {!isAllX(value) && !field.modifiers.some((m) => m.code === value) && (
+          <option value={value}>
+            {hasX(value) ? `Власне значення (${value})` : `Невідоме значення (${value})`}
+          </option>
         )}
       </select>
     );
@@ -262,7 +271,7 @@ function SidcInput({ sidc, onChange }) {
 
   const handleChange = (i, e) => {
     const { key, len } = SIDC_ABBR[i];
-    const d = e.target.value.replace(/\D/g, "").slice(0, len);
+    const d = e.target.value.toUpperCase().replace(/[^0-9X]/g, "").slice(0, len);
     if (d.length === len) {
       setDraft(key, null);
       onChange(setSeg(sidc, key, d));
@@ -316,7 +325,8 @@ function SidcInput({ sidc, onChange }) {
               <input
                 ref={(el) => (refs.current[i] = el)}
                 type="text"
-                inputMode="numeric"
+                inputMode="text"
+                autoCapitalize="characters"
                 autoComplete="off"
                 spellCheck={false}
                 aria-label={`${p.abbr} — ${p.name}`}
@@ -339,7 +349,7 @@ function SidcInput({ sidc, onChange }) {
         })}
       </div>
       <p className="mt-1 text-xs text-stone-500">
-        Редагуйте по сегментах або вставте 20 цифр — поля ліворуч оновляться
+        Цифри або X (X — взяти цю частину з оригінального SIDC). Можна вставити весь шаблон із 20 символів
       </p>
     </div>
   );
@@ -428,8 +438,8 @@ const SYMBOL_SET_FIELD = {
   modifiers: SYMBOL_SETS.map((s) => ({ code: s.code, title: s.nameUa })),
 };
 
-export default function App() {
-  const [sidc, setSidc] = useState(initialSidc);
+export default function App({ sidcParam }) {
+  const [sidc, setSidc] = useState(sidcParam || initialSidc);
   const [extras, setExtras] = useState(initialExtras);
   const setExtra = (key) => (val) => setExtras((v) => ({ ...v, [key]: val }));
 
@@ -437,6 +447,8 @@ export default function App() {
   const setPart = (key) => (val) => setSidc((s) => setSeg(s, key, val));
 
   const symbolSet = getSeg(sidc, "SS");
+  /* пошук значків: якщо набір символів — X, шукаємо по всіх наборах */
+  const searchSet = hasX(symbolSet) ? "00" : symbolSet;
   const object = useMemo(() => findObject(sidc), [sidc]);
   const entity = getSeg(sidc, "ENTITY");
 
@@ -444,6 +456,8 @@ export default function App() {
   const changeSymbolSet = (code) =>
     setSidc((s) => {
       const next = setSeg(s, "SS", code);
+      /* з X значок перевірити неможливо — лишаємо як є */
+      if (hasX(code) || hasX(getSeg(s, "ENTITY"))) return next;
       return findObject(next) ? next : setSeg(next, "ENTITY", EMPTY_ENTITY);
     });
 
@@ -465,7 +479,7 @@ export default function App() {
       width: PREVIEW_SIZE,
       height: PREVIEW_SIZE,
       padding: 0,
-      sidc,
+      sidc: toRenderSidc(sidc), // X у шаблоні малюємо як 0
       coordinates: [[10, 10]],
     };
     const padding = 10;
@@ -482,11 +496,17 @@ export default function App() {
       const item = f.items?.find((i) => i.id === val);
       return [f.title, item ? item.acronym || item.name : val];
     });
+    const asIs = "Як в оригіналі (X)";
+    const ctx = getSeg(sidc, "CTX");
     const head = [
-      ["Контекст", CONTEXTS.find((c) => c.code === getSeg(sidc, "CTX"))?.title ?? "—"],
-      ["Набір символів", getSymbolSet(symbolSet)?.nameUa ?? `Невідомий (${symbolSet})`],
+      ["Контекст", isAllX(ctx) ? asIs : (CONTEXTS.find((c) => c.code === ctx)?.title ?? "—")],
+      [
+        "Набір символів",
+        isAllX(symbolSet) ? asIs : (getSymbolSet(symbolSet)?.nameUa ?? `Невідомий (${symbolSet})`),
+      ],
     ];
     if (object) head.push(["Значок", object.nameUa]);
+    else if (isAllX(entity)) head.push(["Значок", asIs]);
     else if (entity !== EMPTY_ENTITY) head.push(["Значок", `Невідомий код (${entity})`]);
     return [...head, ...rows];
   }, [modifiers, object, sidc, symbolSet, entity]);
@@ -516,13 +536,33 @@ export default function App() {
                     </p>
                     <ObjectSearch
                       value={object}
-                      symbolSet={symbolSet}
+                      symbolSet={searchSet}
                       onChange={pickObject}
                       onReset={
                         entity !== EMPTY_ENTITY ? () => setSidc((s) => setSeg(s, "ENTITY", EMPTY_ENTITY)) : undefined
                       }
                     />
-                    {!object && entity !== EMPTY_ENTITY && (
+                    {isAllX(entity) ? (
+                      <div className="mt-3 flex items-center justify-between gap-3 rounded-md border border-moss-600/30 bg-moss-50 px-3 py-2.5">
+                        <p className="text-sm font-medium text-stone-900">{X_LABEL}</p>
+                        <button
+                          type="button"
+                          onClick={() => setSidc((s) => setSeg(s, "ENTITY", EMPTY_ENTITY))}
+                          className="shrink-0 rounded-md px-2 py-1 text-xs font-medium text-stone-600 hover:bg-white"
+                        >
+                          Скинути
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setSidc((s) => setSeg(s, "ENTITY", "XXXXXX"))}
+                        className="mt-2 rounded-md border border-stone-300 px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50"
+                      >
+                        {X_LABEL}
+                      </button>
+                    )}
+                    {!object && entity !== EMPTY_ENTITY && !hasX(entity) && (
                       <p className="mt-2 text-xs text-amber-700">
                         Код значка {entity} відсутній у довіднику вибраного набору символів.
                       </p>

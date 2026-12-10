@@ -30,10 +30,21 @@ export const CONTEXTS = [
 
 export const EMPTY_ENTITY = "000000";
 
-export const isValidSidc = (s) => typeof s === "string" && /^\d{20}$/.test(s);
+/** Символ-заповнювач шаблону: «взяти цей знак з оригінального SIDC» */
+export const X = "X";
 
-/** Залишає лише цифри, обрізає до 20 (для вставки з пробілами/дефісами) */
-export const cleanDigits = (s) => String(s ?? "").replace(/\D/g, "").slice(0, SIDC_LENGTH);
+/** Шаблон: 20 символів, кожен — цифра або X */
+export const isValidSidc = (s) => typeof s === "string" && /^[\dX]{20}$/.test(s);
+
+export const hasX = (s) => String(s).includes(X);
+export const isAllX = (s) => s.length > 0 && /^X+$/.test(s);
+
+/** Шаблон -> SIDC для відмальовки: X замінюємо на 0 */
+export const toRenderSidc = (template) => template.replace(/X/g, "0");
+
+/** Залишає лише цифри та X (для вставки з пробілами/дефісами), обрізає до 20 */
+export const cleanDigits = (s) =>
+  String(s ?? "").toUpperCase().replace(/[^0-9X]/g, "").slice(0, SIDC_LENGTH);
 
 export const getSeg = (sidc, key) => sidc.slice(POS[key][0], POS[key][1]);
 
