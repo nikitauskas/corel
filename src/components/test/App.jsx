@@ -81,6 +81,9 @@ function formatDtg(local) {
 }
 
 /** Сегменти SIDC: VV-C-A-SS-S-H-EE-EEEEEE-M1-M2 */
+/** Версія стандарту фіксована й не редагується */
+const FIXED_VERSION = "10";
+
 const SIDC_ABBR = [
   { abbr: "VV", key: "VERSION", len: 2, name: "Версія", hint: "Версія стандарту" },
   { abbr: "C", key: "CTX", len: 1, name: "Контекст", hint: "Реальність, навчання, моделювання" },
@@ -287,6 +290,7 @@ function SidcInput({ sidc, onChange }) {
     });
 
   const focusSeg = (i) => {
+    if (i < 1) return; // версія (VV) недоступна для фокуса
     const el = refs.current[i];
     if (el) {
       el.focus();
@@ -317,10 +321,10 @@ function SidcInput({ sidc, onChange }) {
   const handleKeyDown = (i, e) => {
     const { key } = SIDC_ABBR[i];
     const el = e.target;
-    if (e.key === "Backspace" && (drafts[key] === "" || el.value === "") && i > 0) {
+    if (e.key === "Backspace" && (drafts[key] === "" || el.value === "") && i > 1) {
       e.preventDefault();
       focusSeg(i - 1);
-    } else if (e.key === "ArrowLeft" && el.selectionStart === 0 && i > 0) {
+    } else if (e.key === "ArrowLeft" && el.selectionStart === 0 && i > 1) {
       e.preventDefault();
       focusSeg(i - 1);
     } else if (e.key === "ArrowRight" && el.selectionEnd === el.value.length && i < SIDC_ABBR.length - 1) {
@@ -356,15 +360,18 @@ function SidcInput({ sidc, onChange }) {
                 autoComplete="off"
                 spellCheck={false}
                 aria-label={`${p.abbr} — ${p.name}`}
-                value={drafts[p.key] ?? getSeg(sidc, p.key)}
-                style={{ width: `calc(${p.len}ch + 0.6rem)` }}
+                value={p.key === "VERSION" ? FIXED_VERSION : (drafts[p.key] ?? getSeg(sidc, p.key))}
+                readOnly={p.key === "VERSION"}
+                tabIndex={p.key === "VERSION" ? -1 : undefined}
+                title={p.key === "VERSION" ? "Версія фіксована" : undefined}
+                style={{ width: `calc(${p.len}ch + 0.6rem)`, ...(p.key === "VERSION" ? { cursor: "default", color: "#78716c", pointerEvents: "none" } : {}) }}
                 className={
                   "mt-1 rounded border border-transparent bg-transparent px-0 py-0.5 text-center text-sm " +
                   "text-stone-900 hover:border-stone-300 focus:border-moss-600 focus:bg-moss-50 " +
                   "focus:outline-none focus:ring-2 focus:ring-moss-600/25 " +
                   (drafts[p.key] !== undefined ? "bg-amber-50" : "")
                 }
-                onFocus={(e) => e.target.select()}
+                onFocus={(e) => p.key !== "VERSION" && e.target.select()}
                 onChange={(e) => handleChange(i, e)}
                 onBlur={() => handleBlur(i)}
                 onKeyDown={(e) => handleKeyDown(i, e)}
@@ -464,8 +471,12 @@ const SYMBOL_SET_FIELD = {
   modifiers: SYMBOL_SETS.map((s) => ({ code: s.code, title: s.nameUa })),
 };
 
+/** Версія завжди 10; у наборі символів X не допускається */
+const normalizeSidc = (v) =>
+  setSeg(setSeg(v, "VERSION", FIXED_VERSION), "SS", getSeg(v, "SS").replace(/X/g, "0"));
+
 export default function App() {
-  const [sidc, setSidc] = useState(initialSidc);
+  const [sidc, setSidc] = useState(() => normalizeSidc(initialSidc()));
   const [extras, setExtras] = useState(initialExtras);
   const setExtra = (key) => (val) => setExtras((v) => ({ ...v, [key]: val }));
 
@@ -614,7 +625,7 @@ export default function App() {
             svg={svg}
             sidc={sidc}
             filled={filled}
-            onSidcChange={(v) => isValidSidc(v) && setSidc(setSeg(v, "SS", getSeg(v, "SS").replace(/X/g, "0")))}
+            onSidcChange={(v) => isValidSidc(v) && setSidc(normalizeSidc(v))}
             onReset={() => {
               setSidc(initialSidc());
               setExtras(initialExtras());
